@@ -1,0 +1,11 @@
+.git
+.github
+.claude
+node_modules
+dist
+coverage
+docs
+tests
+.env
+.env.local
+README.md
