@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vites
 let mock;
 let session;
 let catalogue;
+let categories;
+let marches;
 let recherche;
 let comparaison;
 let login;
@@ -13,10 +15,12 @@ let admin;
 
 beforeAll(async () => {
   vi.stubEnv('VITE_USE_MOCK', 'true');
-  [mock, session, catalogue, recherche, comparaison, login, contribuer, suivis, admin] = await Promise.all([
+  [mock, session, catalogue, categories, marches, recherche, comparaison, login, contribuer, suivis, admin] = await Promise.all([
     import('../src/api/mock.js'),
     import('../src/api/session.js'),
     import('../src/pages/catalogue.js'),
+    import('../src/pages/categories.js'),
+    import('../src/pages/marches.js'),
     import('../src/pages/recherche.js'),
     import('../src/pages/comparaison.js'),
     import('../src/pages/login.js'),
@@ -58,12 +62,45 @@ describe('catalogue', () => {
     await attendre();
 
     expect(el.querySelectorAll('[data-zone="produits"] tbody tr')).toHaveLength(12);
-    expect(el.textContent).toContain('Marché Sandaga');
+    expect(el.querySelectorAll('.tabs a')).toHaveLength(3);
 
     el.querySelector('.puce[data-id="4"]').click();
     await attendre();
     expect(el.querySelectorAll('[data-zone="produits"] tbody tr')).toHaveLength(3);
     expect(el.querySelector('.puce[data-id="4"]').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('présélectionne la catégorie passée dans l’URL', async () => {
+    const el = monter();
+    await catalogue.render(el, { query: new URLSearchParams('category_id=4') });
+    await attendre();
+
+    expect(el.querySelectorAll('[data-zone="produits"] tbody tr')).toHaveLength(3);
+    expect(el.querySelector('.puce[data-id="4"]').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('catégories et marchés', () => {
+  it('liste les catégories avec le nombre de produits et un lien filtrant', async () => {
+    const el = monter();
+    await categories.render(el);
+    await attendre();
+
+    expect(el.querySelectorAll('.categorie')).toHaveLength(6);
+    expect(el.textContent).toContain('Légumes');
+    expect(el.querySelector('.categorie[href="#/catalogue?category_id=4"]')).toBeTruthy();
+    expect(el.textContent).toContain('3 produits');
+  });
+
+  it('liste les marchés avec leur zone et leurs relevés approuvés', async () => {
+    const el = monter();
+    await marches.render(el);
+    await attendre();
+
+    expect(el.querySelectorAll('[data-zone="marches"] tbody tr')).toHaveLength(5);
+    expect(el.textContent).toContain('Marché Sandaga');
+    expect(el.textContent).toContain('Dakar Plateau');
+    expect(el.textContent).toContain('Relevés approuvés');
   });
 });
 

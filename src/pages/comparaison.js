@@ -40,7 +40,7 @@ export async function render(el, { params } = {}) {
 
     ${
       plusBas
-        ? `<div class="comparaison__tete verre">
+        ? `<div class="comparaison__tete surface">
             <div>
               <p class="page__sur">Le plus bas relevé approuvé</p>
               <p class="comparaison__prix">${formatFCFA(plusBas.price)} <span>/ ${escapeHtml(product.unit)}</span></p>
@@ -48,7 +48,7 @@ export async function render(el, { params } = {}) {
             </div>
             <a class="bouton bouton--secondaire" href="#/contribuer">Proposer un relevé</a>
           </div>`
-        : `<div class="comparaison__tete verre">
+        : `<div class="comparaison__tete surface">
             <div>
               <p class="page__sur">Aucun prix publié</p>
               <p class="releve__meta">Ce produit n'a pas encore de relevé approuvé. Vous en avez vu un en marché ? Proposez-le, il sera vérifié avant publication.</p>

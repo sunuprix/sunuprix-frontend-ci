@@ -5,6 +5,8 @@ import { getUser, clearSession } from './api/session.js';
 import { escapeHtml } from './utils/format.js';
 import * as accueil from './pages/accueil.js';
 import * as catalogue from './pages/catalogue.js';
+import * as categories from './pages/categories.js';
+import * as marches from './pages/marches.js';
 import * as recherche from './pages/recherche.js';
 import * as comparaison from './pages/comparaison.js';
 import * as login from './pages/login.js';
@@ -15,6 +17,8 @@ import * as admin from './pages/admin.js';
 const routes = [
   { path: '/', title: 'Accueil', render: accueil.render, pleineLargeur: true },
   { path: '/catalogue', title: 'Catalogue', render: catalogue.render },
+  { path: '/categories', title: 'Catégories', render: categories.render },
+  { path: '/marches', title: 'Marchés', render: marches.render },
   { path: '/recherche', title: 'Recherche', render: recherche.render },
   { path: '/comparer/:id', title: 'Comparaison', render: comparaison.render },
   { path: '/connexion', title: 'Connexion', render: login.render },
@@ -32,7 +36,7 @@ function guard(route) {
 }
 
 const LIENS = [
-  { href: '#/catalogue', label: 'Catalogue' },
+  { href: '#/catalogue', label: 'Catalogue', actifs: ['#/catalogue', '#/categories', '#/marches'] },
   { href: '#/recherche', label: 'Recherche' },
   { href: '#/contribuer', label: 'Contribuer', role: 'CONTRIBUTOR' },
   { href: '#/mes-contributions', label: 'Mes contributions', role: 'CONTRIBUTOR' },
@@ -43,7 +47,10 @@ function renderNav() {
   const user = getUser();
   const courant = location.hash.split('?')[0];
   const liens = LIENS.filter((l) => !l.role || l.role === user?.role)
-    .map((l) => `<a href="${l.href}"${courant === l.href ? ' aria-current="page"' : ''}>${l.label}</a>`)
+    .map((l) => {
+      const actif = (l.actifs ?? [l.href]).includes(courant);
+      return `<a href="${l.href}"${actif ? ' aria-current="page"' : ''}>${l.label}</a>`;
+    })
     .join('');
   const compte = user
     ? `<span class="nav__utilisateur">${escapeHtml(user.username)}</span><button type="button" class="bouton bouton--lien" id="deconnexion">Déconnexion</button>`
@@ -58,9 +65,6 @@ function renderNav() {
 }
 
 const contenu = document.getElementById('contenu');
-const entete = document.querySelector('.entete');
-const majEntete = () => entete.classList.toggle('entete--defile', scrollY > innerHeight * 0.5);
-addEventListener('scroll', majEntete, { passive: true });
 
 document.getElementById('bandeau-demo').hidden = !USE_MOCK;
 startRouter(routes, {
@@ -69,6 +73,5 @@ startRouter(routes, {
   onNavigate: (route) => {
     contenu.classList.toggle('contenu--pleine', Boolean(route.pleineLargeur));
     renderNav();
-    majEntete();
   },
 });

@@ -5,7 +5,7 @@ import { estAncien } from '../utils/fraicheur.js';
 
 const carteProduit = (p) => {
   const o = p.lowest_observation;
-  return `<a class="produit verre" href="#/comparer/${p.id}">
+  return `<a class="produit" href="#/comparer/${p.id}">
     <span class="badge">${escapeHtml(p.category_name)}</span>
     <h3 class="produit__nom">${escapeHtml(p.name)}</h3>
     <p class="produit__prix">${o ? formatFCFA(o.price) : '—'} <span>/ ${escapeHtml(p.unit)}</span></p>

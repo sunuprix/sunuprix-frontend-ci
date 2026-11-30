@@ -36,7 +36,7 @@ export async function render(el, { query } = {}) {
       <h1>Connexion</h1>
       <p class="lede">La consultation est libre. La connexion est demandée pour proposer un relevé ou modérer la file d'attente.</p>
     </header>
-    <div class="formulaire verre">
+    <div class="formulaire surface">
       <form novalidate>
         <div class="champ">
           <label for="username">Identifiant</label>

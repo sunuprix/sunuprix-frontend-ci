@@ -1,5 +1,6 @@
 import { api } from '../api/interface.js';
 import { avecEtats } from '../components/etats.js';
+import { ongletsCatalogue } from '../components/onglets.js';
 import { escapeHtml, formatDate, formatFCFA } from '../utils/format.js';
 import { estAncien, libelleFraicheur } from '../utils/fraicheur.js';
 
@@ -25,26 +26,24 @@ function lignesProduits(produits) {
     .join('');
 }
 
-export async function render(el) {
+export async function render(el, { query } = {}) {
+  const categorieInitiale = Number(query?.get('category_id')) || null;
+  let categorie = categorieInitiale;
+
   el.innerHTML = `
     <header class="page__tete">
       <p class="page__sur">Catalogue</p>
       <h1>Les produits suivis</h1>
       <p class="lede">Prix observés dans les marchés sénégalais, en FCFA. Chaque relevé est daté et sourcé ; les plus anciens sont signalés.</p>
     </header>
+    ${ongletsCatalogue('/catalogue')}
     <div class="puces" data-zone="categories" role="group" aria-label="Filtrer par catégorie">
       <span class="etat etat--chargement"><span class="spinner" aria-hidden="true"></span>Chargement…</span>
     </div>
-    <div data-zone="produits"></div>
-    <section class="section-marches" aria-labelledby="marches-titre">
-      <h2 id="marches-titre">Marchés couverts</h2>
-      <p class="lede">Chaque marché est rattaché à une zone. Le catalogue affiche la zone ; la comparaison trie par distance quand la position est disponible.</p>
-      <div data-zone="marches"></div>
-    </section>`;
+    <div data-zone="produits"></div>`;
 
   const zoneCategories = el.querySelector('[data-zone="categories"]');
   const zoneProduits = el.querySelector('[data-zone="produits"]');
-  let categorie = null;
 
   const chargerProduits = () =>
     avecEtats(
@@ -60,13 +59,10 @@ export async function render(el) {
 
   try {
     const categories = await api.getCategories();
-    zoneCategories.innerHTML = [
-      { id: '', name: 'Toutes' },
-      ...categories,
-    ]
+    zoneCategories.innerHTML = [{ id: '', name: 'Toutes' }, ...categories]
       .map(
         (c) =>
-          `<button type="button" class="puce" data-id="${escapeHtml(c.id)}" aria-pressed="${c.id === '' ? 'true' : 'false'}">${escapeHtml(c.name)}</button>`,
+          `<button type="button" class="puce" data-id="${escapeHtml(c.id)}" aria-pressed="${c.id === categorie || (c.id === '' && !categorie) ? 'true' : 'false'}">${escapeHtml(c.name)}</button>`,
       )
       .join('');
   } catch {
@@ -82,21 +78,4 @@ export async function render(el) {
   });
 
   chargerProduits();
-
-  avecEtats(
-    el.querySelector('[data-zone="marches"]'),
-    () => api.getMarkets(),
-    (marches) => {
-      el.querySelector('[data-zone="marches"]').innerHTML = `<div class="tableau-conteneur"><table>
-        <caption class="sr-only">Marchés couverts</caption>
-        <thead><tr><th scope="col">Marché</th><th scope="col">Zone</th></tr></thead>
-        <tbody>${marches
-          .map(
-            (m) =>
-              `<tr><td>${escapeHtml(m.name)}</td><td><span class="badge">${escapeHtml(m.area)}</span></td></tr>`,
-          )
-          .join('')}</tbody></table></div>`;
-    },
-    { vide: 'Aucun marché enregistré.' },
-  );
 }

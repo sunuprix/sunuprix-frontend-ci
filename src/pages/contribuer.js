@@ -34,7 +34,7 @@ export async function render(el) {
       <h1>Proposer un relevé</h1>
       <p class="lede">Indiquez le produit, le marché, le prix observé et la date. Un administrateur vérifie chaque relevé avant publication : il n'apparaît pas immédiatement au catalogue.</p>
     </header>
-    <div class="formulaire verre">
+    <div class="formulaire surface">
       <form novalidate>
         <div class="champ">
           <label for="product_id">Produit</label>

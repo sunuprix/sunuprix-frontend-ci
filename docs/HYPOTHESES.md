@@ -9,10 +9,10 @@
 
 ## Page d'accueil et thème
 - Une page d'accueil (`#/`, `src/pages/accueil.js`) a été ajoutée. Le cahier §15 la mentionne (« home ») pour M4, mais le prompt ne la listait pas.
-- Le thème visuel s'inspire d'une maquette de landing page : fond violet sombre, surfaces en verre dépoli, polices Inter Tight, Instrument Serif et Fira Code. Il a été adapté : **pas de 3D, pas de vidéo, pas de dépendance ajoutée**. La scène du hero (marché au crépuscule, baobab) est un SVG inline.
-- Les polices sont chargées depuis Google Fonts. Sans réseau, des polices système de repli prennent le relais.
+- Le thème visuel est neutre, inspiré des composants shadcn/21st.dev : fond blanc, texte quasi noir, bordures 1 px, rayon 10 px, aucun dégradé ni effet de verre. **Pas de dépendance ajoutée** : le thème est du CSS, la police est la pile système.
+- Le catalogue est découpé en trois vues (`#/catalogue`, `#/categories`, `#/marches`) reliées par des onglets ; une catégorie s'ouvre via `#/catalogue?category_id=…`.
 - Les chiffres de l'accueil (produits, marchés, relevés approuvés) viennent de l'API. Aucun chiffre n'est inventé.
-- `--ink-3` est fixé à une opacité de .64 (au lieu de .5 dans la maquette) pour respecter le contraste AA sur le fond.
+- Les gris du thème respectent le contraste AA sur fond blanc (`--ink-3` = #6b7280).
 
 ## Technique
 - `src/api/session.js` ajouté (absent de la structure du prompt) : stockage du jeton en sessionStorage, partagé par le client réel et le mock.
