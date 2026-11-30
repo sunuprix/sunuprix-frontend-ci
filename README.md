@@ -44,7 +44,7 @@ src/pages/                    une page par fichier
 src/components/, utils/       états UI, format FCFA, fraîcheur, validation
 src/styles/                   thème
 tests/                        Vitest
-docs/                         cahier, HYPOTHESES.md, QUESTIONS_API.md
+docs/                         cahier, HYPOTHESES.md, QUESTIONS_API.md, CAPTURES.md + captures/
 ```
 
 ## Qui fait quoi
