@@ -182,6 +182,20 @@ describe('contribution et suivi', () => {
     expect(lignes.some((tr) => tr.textContent.replace(/\s/g, '').includes('410FCFA'))).toBe(true);
   });
 
+  it('affiche l’état vide d’avecEtats quand le contributeur n’a rien envoyé', async () => {
+    await connecter('contributeur.demo');
+    const { api } = await import('../src/api/interface.js');
+    const espion = vi.spyOn(api, 'getMyPrices').mockResolvedValue([]);
+
+    const el = monter();
+    await suivis.render(el);
+    await attendre();
+
+    expect(el.querySelector('[data-zone="liste"]').textContent).toContain('pas encore proposé');
+    expect(el.querySelectorAll('.compteur')).toHaveLength(0);
+    espion.mockRestore();
+  });
+
   it('signale les champs manquants sans appeler le serveur', async () => {
     await connecter('contributeur.demo');
     const el = monter();

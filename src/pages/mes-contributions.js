@@ -1,6 +1,6 @@
 import { api } from '../api/interface.js';
 import { badgeStatut } from '../components/statut.js';
-import { avecEtats } from '../components/etats.js';
+import { avecEtats, etatVide } from '../components/etats.js';
 import { escapeHtml, formatDateHeure, formatFCFA, urlSure } from '../utils/format.js';
 
 const compte = (releves, statut) => releves.filter((r) => r.status === statut).length;
@@ -52,9 +52,7 @@ export async function render(el) {
     const filtre = selecteur.value;
     const affiches = filtre ? releves.filter((r) => r.status === filtre) : releves;
     if (!affiches.length) {
-      zoneListe.innerHTML = `<p class="etat etat--vide" role="status">${
-        releves.length ? 'Aucun relevé avec ce statut.' : 'Vous n’avez pas encore proposé de relevé.'
-      }</p>`;
+      zoneListe.innerHTML = etatVide('Aucun relevé avec ce statut.');
       return;
     }
     zoneListe.innerHTML = `<div class="tableau-conteneur"><table>
@@ -78,9 +76,14 @@ export async function render(el) {
 
   selecteur.addEventListener('change', afficherListe);
 
-  await avecEtats(zoneListe, () => api.getMyPrices(), (donnees) => {
-    releves = donnees;
-    afficherCompteurs();
-    afficherListe();
-  }, { vide: 'Vous n’avez pas encore proposé de relevé.', estVide: () => false });
+  await avecEtats(
+    zoneListe,
+    () => api.getMyPrices(),
+    (donnees) => {
+      releves = donnees;
+      afficherCompteurs();
+      afficherListe();
+    },
+    { vide: 'Vous n’avez pas encore proposé de relevé.' },
+  );
 }
