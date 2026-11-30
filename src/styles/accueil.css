@@ -1,34 +1,45 @@
-/* Accueil : sections simples sur fond blanc, sans décor animé. */
-.accueil { max-width: 1120px; margin: 0 auto; padding: 40px var(--gouttiere) 72px; }
+/* Accueil : composition éditoriale, filets fins, aucune décoration animée. */
+.accueil { max-width: 1120px; margin: 0 auto; padding: 44px var(--gouttiere) 80px; }
 
-.hero { max-width: 720px; padding: 8px 0 32px; }
-.hero h1 { margin-bottom: 14px; }
-.hero .lede { margin-bottom: 24px; }
+.hero { max-width: 960px; padding: 10px 0 48px; border-bottom: 1px solid var(--ink-15); }
+.hero .page__sur { margin-bottom: 18px; }
+.hero h1 { font-size: clamp(38px, 6vw, 76px); line-height: 0.94; margin-bottom: 24px; max-width: 18ch; }
+.hero .lede { font-size: 18px; max-width: 54ch; margin-bottom: 28px; }
 
-.section { margin-top: 40px; }
-.section__tete { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: end; justify-content: space-between; margin-bottom: 14px; }
-.section__note { font-size: 14px; color: var(--ink-3); }
+.section { margin-top: 56px; }
+.section__tete { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: end; justify-content: space-between; margin-bottom: 18px; }
+.section__note { font-size: 14.5px; color: var(--ink-60); }
 
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-.stats div { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--rayon); background: var(--bg); }
-.stats dt { font-size: 12px; color: var(--ink-3); }
-.stats dd { font-size: 24px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin-top: 2px; }
-
-.etapes, .profils { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
-.etape, .profil { padding: 18px; border: 1px solid var(--line); border-radius: var(--rayon); background: var(--bg); }
-.etape__num {
-  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
-  margin-bottom: 10px; border-radius: 6px; background: var(--bg-3); font-size: 12px; font-weight: 600;
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--ink-35); border-bottom: 1px solid var(--ink-35); }
+.stats div { padding: 20px 20px 22px 0; }
+.stats div + div { padding-left: 20px; border-left: 1px solid var(--ink-15); }
+.stats dt { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-60); }
+.stats dd { font-family: var(--display); font-size: clamp(34px, 4vw, 46px); font-weight: 600; line-height: 1; margin-top: 8px; }
+@media (min-width: 760px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 560px) {
+  .stats div:nth-child(3) { border-left: 0; padding-left: 0; }
+  .stats div:nth-child(3), .stats div:nth-child(4) { border-top: 1px solid var(--ink-15); }
 }
-.etape h3, .profil h3 { margin-bottom: 4px; }
-.etape p, .profil p { font-size: 14px; color: var(--ink-2); }
-.profil ul { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--ink-3); }
+
+.etapes, .profils { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 28px; }
+.etape, .profil { border-top: 1px solid var(--ink-35); padding-top: 16px; }
+.etape__num {
+  display: inline-block; margin-bottom: 12px; font-family: var(--mono); font-size: 10.5px;
+  letter-spacing: 0.14em; color: var(--ink-60);
+}
+.etape h3, .profil h3 { font-size: 20px; margin-bottom: 8px; }
+.etape p, .profil p { font-size: 14.5px; color: var(--ink-60); }
+.profil ul { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--ink-60); }
 .profil li::before { content: '— '; }
 
 .appel {
-  display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between;
-  padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-2);
+  display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between;
+  padding: 40px 36px; border: 1px solid var(--ink-15); border-radius: var(--rayon); background: var(--band);
 }
-.appel h2 { margin-bottom: 4px; }
-.appel .section__note { max-width: 58ch; }
+.appel h2 { font-size: clamp(24px, 3vw, 36px); margin-bottom: 8px; }
+.appel .section__note { max-width: 54ch; }
 .section--fin { margin-bottom: 8px; }
+
+@media (max-width: 560px) {
+  .appel { padding: 28px 22px; }
+}

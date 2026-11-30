@@ -17,10 +17,10 @@ function lignesProduits(produits) {
         <td><a class="lien" href="#/comparer/${p.id}">${escapeHtml(p.name)}</a></td>
         <td class="masquer-mobile"><span class="badge">${escapeHtml(p.category_name)}</span></td>
         <td class="masquer-mobile">/${escapeHtml(p.unit)}</td>
-        <td class="nombre">${p.markets_count}</td>
+        <td class="nombre masquer-petit">${p.markets_count}</td>
         <td class="nombre masquer-mobile">${p.approved_count}</td>
         <td class="nombre">${o ? formatFCFA(o.price) : '—'}</td>
-        <td>${o ? `${formatDate(o.observed_at)} ${badgeFraicheur(o.observed_at)}` : '<span class="badge">aucun relevé</span>'}</td>
+        <td class="cellule-date">${o ? `${formatDate(o.observed_at)} ${badgeFraicheur(o.observed_at)}` : '<span class="badge">aucun relevé</span>'}</td>
       </tr>`;
     })
     .join('');
@@ -52,7 +52,7 @@ export async function render(el, { query } = {}) {
       (produits) =>
         (zoneProduits.innerHTML = `<div class="tableau-conteneur"><table>
           <caption class="sr-only">Produits et plus bas relevé approuvé</caption>
-          <thead><tr><th scope="col">Produit</th><th scope="col" class="masquer-mobile">Catégorie</th><th scope="col" class="masquer-mobile">Unité</th><th scope="col">Marchés</th><th scope="col" class="masquer-mobile">Relevés</th><th scope="col">Plus bas</th><th scope="col">Date</th></tr></thead>
+          <thead><tr><th scope="col">Produit</th><th scope="col" class="masquer-mobile">Catégorie</th><th scope="col" class="masquer-mobile">Unité</th><th scope="col" class="masquer-petit">Marchés</th><th scope="col" class="masquer-mobile">Relevés</th><th scope="col">Plus bas</th><th scope="col">Date</th></tr></thead>
           <tbody>${lignesProduits(produits)}</tbody></table></div>`),
       { vide: 'Aucun produit dans cette catégorie.' },
     );

@@ -125,7 +125,7 @@ function afficherApercu(zone, produits) {
         <td><a class="lien" href="#/comparer/${p.id}">${escapeHtml(p.name)}</a><span class="cellule__detail">${escapeHtml(p.unit)}</span></td>
         <td class="nombre">${formatFCFA(o.price)}</td>
         <td class="masquer-mobile">${escapeHtml(o.market_name)}</td>
-        <td>${formatDate(o.observed_at)} ${fraicheur}</td>
+        <td class="cellule-date">${formatDate(o.observed_at)} ${fraicheur}</td>
       </tr>`;
     })
     .join('');

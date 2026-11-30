@@ -1,3 +1,4 @@
+import './styles/fonts.css';
 import './styles/main.css';
 import { startRouter } from './router.js';
 import { USE_MOCK } from './api/interface.js';

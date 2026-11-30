@@ -1,6 +1,6 @@
 # Captures d'écran — frontend SunuPrix
 
-Captures prises le **30 novembre 2026** sur le serveur Vite local (`npm run dev`), en **mode démonstration** (`VITE_USE_MOCK=true`, données fictives), fenêtre de **1440 px** de large, thème neutre (fond blanc, bordures 1 px). Aucune donnée réelle n'y figure.
+Captures prises le **30 novembre 2026** sur le serveur Vite local (`npm run dev`), en **mode démonstration** (`VITE_USE_MOCK=true`, données fictives), fenêtre de **1440 px** de large, thème éditorial crème/encre (Oswald, Newsreader, DM Mono). Aucune donnée réelle n'y figure.
 
 Pour reproduire : `npm ci`, `npm run dev`, puis ouvrir `http://localhost:5173`. Comptes de démo : `contributeur.demo` et `admin.demo`, mot de passe `demo1234`.
 
