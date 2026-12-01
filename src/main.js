@@ -22,8 +22,10 @@ const routes = [
   { path: '/recherche', title: 'Recherche', render: recherche.render },
   { path: '/comparer/:id', title: 'Comparaison', render: comparaison.render },
   { path: '/connexion', title: 'Connexion', render: login.render },
-  { path: '/contribuer', title: 'Contribuer', render: contribuer.render, roles: ['CONTRIBUTOR'] },
-  { path: '/mes-contributions', title: 'Mes contributions', render: mesContributions.render, roles: ['CONTRIBUTOR'] },
+  // Le backend autorise CONTRIBUTOR et ADMIN sur ces routes (dependencies.contributor) :
+  // on aligne les gardes pour éviter qu'un administrateur soit renvoyé sans explication.
+  { path: '/contribuer', title: 'Contribuer', render: contribuer.render, roles: ['CONTRIBUTOR', 'ADMIN'] },
+  { path: '/mes-contributions', title: 'Mes contributions', render: mesContributions.render, roles: ['CONTRIBUTOR', 'ADMIN'] },
   { path: '/admin', title: 'Modération', render: admin.render, roles: ['ADMIN'] },
 ];
 
@@ -38,15 +40,15 @@ function guard(route) {
 const LIENS = [
   { href: '#/catalogue', label: 'Catalogue', actifs: ['#/catalogue', '#/categories', '#/marches'] },
   { href: '#/recherche', label: 'Recherche' },
-  { href: '#/contribuer', label: 'Contribuer', role: 'CONTRIBUTOR' },
-  { href: '#/mes-contributions', label: 'Mes contributions', role: 'CONTRIBUTOR' },
-  { href: '#/admin', label: 'Modération', role: 'ADMIN' },
+  { href: '#/contribuer', label: 'Contribuer', roles: ['CONTRIBUTOR', 'ADMIN'] },
+  { href: '#/mes-contributions', label: 'Mes contributions', roles: ['CONTRIBUTOR', 'ADMIN'] },
+  { href: '#/admin', label: 'Modération', roles: ['ADMIN'] },
 ];
 
 function renderNav() {
   const user = getUser();
   const courant = location.hash.split('?')[0];
-  const liens = LIENS.filter((l) => !l.role || l.role === user?.role)
+  const liens = LIENS.filter((l) => !l.roles || l.roles.includes(user?.role))
     .map((l) => {
       const actif = (l.actifs ?? [l.href]).includes(courant);
       return `<a href="${l.href}"${actif ? ' aria-current="page"' : ''}>${l.label}</a>`;

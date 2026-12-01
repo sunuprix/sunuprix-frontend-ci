@@ -17,7 +17,7 @@ function carteReleve(p) {
           : `<span class="badge badge--succes">${escapeHtml(libelleFraicheur(p.observed_at))}</span>`
       }</p>
       <p class="releve__meta">Source : ${escapeHtml(p.source_note)} · proposé par ${escapeHtml(p.contributor_username ?? 'inconnu')}</p>
-      ${photo ? `<p class="releve__meta"><a class="lien" href="${escapeHtml(photo)}" target="_blank" rel="noopener">Voir la photo de preuve</a></p>` : '<p class="releve__meta">Aucune photo.</p>'}
+      ${photo ? `<p class="releve__meta"><a class="lien" href="${escapeHtml(photo)}" target="_blank" rel="noopener">Voir la photo de preuve</a></p>` : ''}
       <p class="releve__labels">${
         alertes.length
           ? alertes.map((a) => `<span class="badge badge--alerte">${escapeHtml(a)}</span>`).join(' ')

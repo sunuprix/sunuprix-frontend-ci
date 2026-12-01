@@ -74,6 +74,9 @@ export async function render(el, { query } = {}) {
     if (!bouton) return;
     categorie = bouton.dataset.id ? Number(bouton.dataset.id) : null;
     for (const b of zoneCategories.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b === bouton));
+    // Le filtre reste dans l'URL (rechargement, partage, retour arrière) sans relancer la route.
+    const hash = categorie ? `#/catalogue?category_id=${categorie}` : '#/catalogue';
+    if (location.hash !== hash) history.replaceState(null, '', hash);
     chargerProduits();
   });
 

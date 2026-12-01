@@ -2,18 +2,22 @@
 
 Captures prises le **1er décembre 2026** sur le serveur Vite local (`npm run dev`), **client HTTP
 réel** : chaque écran est rendu à partir d'appels `/api`, aucune donnée n'est codée en dur dans le
-frontend. Faute de backend déployé, les réponses viennent du serveur de démonstration `npm run api:demo`
-(`tools/serveur-simule.js`, même contrat que `docs/API.md`) : **les prix affichés sont fictifs**.
+frontend. Les réponses viennent du **vrai backend FastAPI** (`sunuprix/sunuprix-backend-ci`) lancé en
+local sur SQLite avec `python -m src.seed_demo` : les comptes, les jetons et les données traversent
+l'API réelle. Les prix du jeu de démonstration sont **fictifs** (mention « DONNÉE FICTIVE » dans la source).
 
 Fenêtre de **1440 px** de large, thème éditorial crème/encre (Oswald, Newsreader, DM Mono).
 
 Pour reproduire :
 ```bash
-npm ci
-npm run api:demo      # terminal 1 — http://127.0.0.1:8000/api
-npm run dev           # terminal 2 — http://localhost:5173
+# terminal 1 — backend réel (dépôt sunuprix-backend-ci)
+python -m src.seed_demo
+python -m uvicorn src.main:app --port 8000
+# terminal 2 — frontend
+npm ci && npm run dev      # http://localhost:5173, /api relayé vers 8000
 ```
-Comptes du serveur de démonstration : `contributeur.demo` et `admin.demo`, mot de passe `demo1234`.
+Sans backend, `npm run api:demo` expose le même contrat (`tools/serveur-simule.js`) avec les comptes
+`contributeur.demo` / `admin.demo`, mot de passe `demo1234`.
 
 ## 0. Accueil (`#/`)
 
@@ -46,8 +50,8 @@ Marchés, zone, nombre de produits suivis, relevés approuvés et disponibilité
 
 ## 2. Recherche (`#/recherche?q=huile`)
 
-Recherche par nom (accents et casse ignorés) et catégorie via `GET /api/products?q=&category_id=` ; repli
-automatique sur le catalogue si la route n'est pas déployée. Chaque résultat mène à la comparaison.
+Recherche par nom (accents et casse ignorés) et catégorie via `GET /api/products?q=&category_id=`,
+puis agrégats calculés côté client. Chaque résultat mène à la comparaison.
 
 ![Recherche](captures/02-recherche.png)
 
@@ -75,23 +79,25 @@ Validation côté client avant l'envoi JSON vers `POST /api/prices`.
 
 ## 6. Suivi des contributions (`#/mes-contributions`)
 
-Compteurs par statut et filtre ; le motif de refus n'est pas encore exposé par l'API (voir QUESTIONS_API)
-(`GET /api/me/prices`). La capture est limitée au haut de la liste.
+Compteurs par statut et filtre, relevés de l'utilisateur connecté (`GET /api/me/prices`).
+Le motif de refus n'est pas encore exposé par cette route (voir `QUESTIONS_API.md`).
 
 ![Mes contributions](captures/06-mes-contributions.png)
 
 ## 7. Modération admin (`#/admin`)
 
-File d'attente (`GET /api/admin/prices/pending`) avec alertes d'écart, approbation en un clic et
-refus motivé obligatoire. Capture limitée aux premières cartes (9 relevés en attente).
+File d'attente (`GET /api/admin/prices/pending`) avec contributeur, fraîcheur, approbation en un clic
+et refus motivé obligatoire (6 relevés en attente au moment de la capture, dont un déposé pour le test).
 
 ![Modération](captures/07-moderation.png)
 
 ## Autres preuves
 
 - **Contrat d'API** : [`API.md`](API.md) — les 12 routes, formes de réponse et codes d'erreur.
-- **Tests** : `npm test` — 49 tests, dont les parcours de pages exécutés sur le vrai client HTTP
+- **Tests** : `npm test` — 60 tests, dont les parcours de pages exécutés sur le vrai client HTTP
   branché sur le serveur simulé du contrat.
+- **Vérification de bout en bout** : front branché sur le vrai backend (connexion, contribution,
+  approbation admin) — voir `QUESTIONS_API.md` pour les écarts restants côté backend.
 - **Cartes Trello** : https://trello.com/b/EIsQVfoG/sunuprix-projet-devops-l3-big-data
 
 Les écrans backend, Kubernetes et les livrables PDF/PowerPoint ne sont pas couverts par ce dépôt.

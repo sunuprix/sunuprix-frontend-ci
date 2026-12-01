@@ -2,6 +2,7 @@ import { api } from '../api/interface.js';
 import { avecEtats } from '../components/etats.js';
 import { ongletsCatalogue } from '../components/onglets.js';
 import { escapeHtml } from '../utils/format.js';
+import { aDesCoordonnees } from '../utils/geo.js';
 
 export async function render(el) {
   el.innerHTML = `
@@ -29,10 +30,9 @@ export async function render(el) {
           .map((m) => {
             const obs = releves.filter((r) => r.market_id === m.id);
             const produits = new Set(obs.map((r) => r.product_id)).size;
-            const position =
-              Number.isFinite(m.latitude) && Number.isFinite(m.longitude)
-                ? '<span class="badge badge--succes">disponible</span>'
-                : '<span class="badge">non fournie</span>';
+            const position = aDesCoordonnees(m)
+              ? '<span class="badge badge--succes">disponible</span>'
+              : '<span class="badge">non fournie</span>';
             return `<tr>
               <td>${escapeHtml(m.name)}</td>
               <td><span class="badge">${escapeHtml(m.area)}</span></td>

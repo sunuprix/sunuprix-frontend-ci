@@ -165,8 +165,10 @@ const normaliserAlertes = (alertes) =>
     .map((a) => (typeof a === 'string' ? a : a?.message ?? a?.msg ?? a?.label ?? ''))
     .filter(Boolean);
 
+// `limit=500` (maximum du backend) : les agrégats du catalogue et les compteurs par marché
+// ne doivent pas être tronqués par la pagination par défaut (100).
 export const getPrices = async ({ product_id, market_id } = {}) =>
-  completerReleves(await request('GET', '/prices', { query: { product_id, market_id } }));
+  completerReleves(await request('GET', '/prices', { query: { product_id, market_id, limit: 500 } }));
 
 const aDesAgregats = (p) =>
   Boolean(p) && p.category_name !== undefined && p.markets_count !== undefined && p.approved_count !== undefined;
@@ -224,17 +226,17 @@ export async function comparePrices(productId) {
     const connu = liste(await request('GET', '/products')).find((p) => p.id === produit.id);
     if (connu) Object.assign(produit, { category_id: connu.category_id, unit: produit.unit ?? connu.unit });
   }
+  // Le plus bas relevé du backend est brut (sans `market_name` / `market_area`) : on prend la version
+  // normalisée de la même observation, sinon la première (tri par prix croissant).
+  const brutPlusBas = donnees?.lowest_observation ?? null;
+  const plusBas = (brutPlusBas && observations.find((o) => o.id === brutPlusBas.id)) ?? observations[0] ?? brutPlusBas;
+
   if (aDesAgregats(produit)) {
-    return { ...donnees, product: produit, observations, lowest_observation: donnees?.lowest_observation ?? observations[0] ?? null };
+    return { ...donnees, product: produit, observations, lowest_observation: plusBas };
   }
   const categories = await getCategories();
   const [complete] = enrichirProduits([produit], categories, observations);
-  return {
-    ...donnees,
-    product: complete,
-    observations,
-    lowest_observation: donnees?.lowest_observation ?? observations[0] ?? null,
-  };
+  return { ...donnees, product: complete, observations, lowest_observation: plusBas };
 }
 
 /** Recherche insensible aux accents et à la casse (même règle que le backend). */

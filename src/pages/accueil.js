@@ -1,6 +1,6 @@
 import '../styles/accueil.css';
 import { api } from '../api/interface.js';
-import { avecEtats } from '../components/etats.js';
+import { etatChargement, etatErreur, etatVide } from '../components/etats.js';
 import { escapeHtml, formatDate, formatFCFA } from '../utils/format.js';
 import { estAncien } from '../utils/fraicheur.js';
 
@@ -90,24 +90,31 @@ export async function render(el) {
     </section>
   </div>`;
 
-  chargerStats(el.querySelector('[data-zone="stats"]'));
-  avecEtats(
-    el.querySelector('[data-zone="apercu"]'),
-    () => api.getProducts(),
-    (produits) => afficherApercu(el.querySelector('[data-zone="apercu"]'), produits),
-    { vide: 'Aucun relevé approuvé pour le moment.', estVide: (p) => !p.some((x) => x.lowest_observation) },
-  );
+  chargerAccueil(el.querySelector('[data-zone="stats"]'), el.querySelector('[data-zone="apercu"]'));
 }
 
-async function chargerStats(dl) {
+/** Un seul chargement alimente les chiffres clés ET l'aperçu (évite de doubler les appels). */
+async function chargerAccueil(dl, zoneApercu) {
   const valeurs = dl.querySelectorAll('dd');
+  zoneApercu.innerHTML = etatChargement();
   try {
     const [produits, marches] = await Promise.all([api.getProducts(), api.getMarkets()]);
     valeurs[0].textContent = produits.length;
     valeurs[1].textContent = marches.length;
     valeurs[2].textContent = produits.reduce((s, p) => s + (p.approved_count ?? 0), 0);
-  } catch {
+
+    const avecReleve = produits.filter((p) => p.lowest_observation);
+    if (!avecReleve.length) {
+      zoneApercu.innerHTML = etatVide('Aucun relevé approuvé pour le moment.');
+      return;
+    }
+    afficherApercu(zoneApercu, produits);
+  } catch (err) {
     for (const dd of [...valeurs].slice(0, 3)) dd.textContent = '—';
+    zoneApercu.innerHTML = etatErreur(err?.message);
+    zoneApercu
+      .querySelector('[data-action="reessayer"]')
+      .addEventListener('click', () => chargerAccueil(dl, zoneApercu));
   }
 }
 
