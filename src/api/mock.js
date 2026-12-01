@@ -15,12 +15,14 @@ const categories = [
   { id: 6, name: 'Poissons et viandes' },
 ];
 
+// `latitude` / `longitude` sont facultatives dans le contrat : si l'API ne les renvoie pas,
+// l'interface masque le tri par distance et se rabat sur la zone.
 const markets = [
-  { id: 1, name: 'Marché Sandaga', area: 'Dakar Plateau', active: true },
-  { id: 2, name: 'Marché Tilène', area: 'Médina, Dakar', active: true },
-  { id: 3, name: 'Marché Castors', area: 'Dakar', active: true },
-  { id: 4, name: 'Marché Thiaroye', area: 'Pikine', active: true },
-  { id: 5, name: 'Marché Central de Thiès', area: 'Thiès', active: true },
+  { id: 1, name: 'Marché Sandaga', area: 'Dakar Plateau', active: true, latitude: 14.6708, longitude: -17.4381 },
+  { id: 2, name: 'Marché Tilène', area: 'Médina, Dakar', active: true, latitude: 14.679, longitude: -17.448 },
+  { id: 3, name: 'Marché Castors', area: 'Dakar', active: true, latitude: 14.7247, longitude: -17.457 },
+  { id: 4, name: 'Marché Thiaroye', area: 'Pikine', active: true, latitude: 14.753, longitude: -17.39 },
+  { id: 5, name: 'Marché Central de Thiès', area: 'Thiès', active: true, latitude: 14.791, longitude: -16.925 },
 ];
 
 const products = [

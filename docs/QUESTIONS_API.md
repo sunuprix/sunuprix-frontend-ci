@@ -34,4 +34,8 @@ Le filtre est supposé être `&category_id=`. Une requête vide est supposée re
 
 ## 8. Localisation (« marchés proches de moi »)
 La table `markets` (cahier §12) ne contient que `area`, sans latitude ni longitude, et le cahier exclut le GPS du MVP (§3, §23).
-**Décision front** : on affiche seulement la zone (`area`). La fonction « proches de moi » n'est **pas** développée tant que l'API ne fournit pas `latitude` et `longitude`. Faut-il les ajouter ?
+**Décision front (à confirmer)** : `GET /api/markets` peut exposer `latitude` et `longitude` (nullable) par marché. L'interface les lit si elles existent :
+- coordonnées présentes → bouton « Autour de moi » (`navigator.geolocation`), distance à vol d'oiseau (haversine) et tri par distance, en plus du filtre par zone ;
+- coordonnées absentes → filtre par zone (`area`) seulement, option « distance » désactivée avec une explication. Aucune coordonnée n'est inventée côté front.
+
+Merci de confirmer l'ajout de `latitude` / `longitude` (`REAL` nullables) à `markets` et à `GET /api/markets`. Le client simulé les fournit déjà.

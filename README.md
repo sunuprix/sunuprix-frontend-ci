@@ -38,13 +38,13 @@ Sur `main` uniquement : publication sur Docker Hub avec les tags `sha-court` et 
 ## Structure
 ```
 index.html
-src/main.js, router.js        point d'entrée, routeur par hash (#/catalogue, #/comparer/12)
+src/main.js, router.js        point d'entrée, routeur par hash (#/catalogue, #/categories, #/marches, #/comparer/12)
 src/api/                      interface.js (seul import des pages), http.js (réel), mock.js (fictif), session.js (JWT)
 src/pages/                    une page par fichier
 src/components/, utils/       états UI, format FCFA, fraîcheur, validation
 src/styles/                   thème
 tests/                        Vitest
-docs/                         cahier, HYPOTHESES.md, QUESTIONS_API.md
+docs/                         cahier, HYPOTHESES.md, QUESTIONS_API.md, CAPTURES.md + captures/
 ```
 
 ## Qui fait quoi
