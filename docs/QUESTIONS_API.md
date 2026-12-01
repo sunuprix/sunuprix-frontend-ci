@@ -38,5 +38,8 @@ connexion, contribution et modération fonctionnent.
    français attendus si vous voulez les afficher.
 4. **Coordonnées des marchés** : `latitude`/`longitude` sont nullable. Renseignées, le tri par distance
    et « Autour de moi » s'activent ; sinon le frontend se rabat sur le filtre par `area`.
-5. **Inscription** : `POST /api/auth/register` existe (toujours `CONTRIBUTOR`). Le frontend n'a pas
-   encore d'écran d'inscription — à ajouter si le parcours « créer son compte » est retenu.
+5. **Inscription** : `POST /api/auth/register` existe et le frontend l'utilise (`#/inscription` depuis le
+   1er décembre 2026). Deux points à confirmer : le rôle est imposé à `CONTRIBUTOR` (aucun moyen de
+   créer un administrateur, c'est cohérent mais à valider), et la réponse ne contient pas de jeton —
+   le frontend se reconnecte donc juste après (une réponse `{ access_token }` éviterait ce second appel).
+   Pas d'email de confirmation ni de réinitialisation de mot de passe côté backend.

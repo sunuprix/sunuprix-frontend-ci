@@ -8,8 +8,8 @@ const JOUR = 86_400_000;
 
 /** Comptes du serveur de démonstration (jamais dans le vrai backend). */
 export const UTILISATEURS = [
-  { id: 1, username: 'contributeur.demo', password: 'demo1234', role: 'CONTRIBUTOR' },
-  { id: 2, username: 'admin.demo', password: 'demo1234', role: 'ADMIN' },
+  { id: 1, username: 'contributeur.demo', email: 'contributeur.demo@example.com', password: 'demo1234', role: 'CONTRIBUTOR' },
+  { id: 2, username: 'admin.demo', email: 'admin.demo@example.com', password: 'demo1234', role: 'ADMIN' },
 ];
 
 const CATEGORIES = [
@@ -115,8 +115,13 @@ export const normaliser = (s) =>
 export function creerBackend({ maintenant = Date.now(), pannes = {} } = {}) {
   let releves = [];
   let prochainId = 1;
+  // Copie par instance : un compte créé via /auth/register ne fuit pas dans les autres backends.
+  let utilisateurs = UTILISATEURS.map((u) => ({ ...u }));
+  let prochainUtilisateurId = UTILISATEURS.length + 1;
 
   function remiseAZero() {
+    utilisateurs = UTILISATEURS.map((u) => ({ ...u }));
+    prochainUtilisateurId = UTILISATEURS.length + 1;
     releves = BRUT.map(([product_id, market_id, price, jours, s, source_note], i) => {
       const observed = maintenant - jours * JOUR - 2 * 3_600_000;
       return {
@@ -139,7 +144,7 @@ export function creerBackend({ maintenant = Date.now(), pannes = {} } = {}) {
   const approuves = () => releves.filter((r) => r.status === 'APPROVED');
 
   function utilisateurCourant(token, rolesAutorises) {
-    const user = trouver(UTILISATEURS, idDuJeton(token));
+    const user = trouver(utilisateurs, idDuJeton(token));
     if (!user) return { erreur: erreur(401, 'Token invalide ou expiré') };
     if (rolesAutorises && !rolesAutorises.includes(user.role)) {
       return { erreur: erreur(403, 'Accès administrateur requis') };
@@ -218,9 +223,34 @@ export function creerBackend({ maintenant = Date.now(), pannes = {} } = {}) {
       return json(200, { query: q, results });
     },
 
+    // Même contrat que le backend réel (src/schemas.py UserCreate + UserOut, rôle CONTRIBUTOR imposé).
+    'POST /auth/register': ({ corps }) => {
+      const username = String(corps?.username ?? '').trim();
+      const email = String(corps?.email ?? '').trim().toLowerCase();
+      const password = String(corps?.password ?? '');
+      if (!/^[A-Za-z0-9_.-]{3,60}$/.test(username)) return erreur(422, 'Identifiant invalide (3 à 60 caractères)');
+      const [local, domaine] = email.split('@');
+      if (!local || !domaine?.includes('.') || email.startsWith('@') || email.endsWith('@')) {
+        return erreur(422, 'Adresse email invalide');
+      }
+      if (password.length < 8) return erreur(422, 'Le mot de passe doit contenir au moins 8 caractères');
+      if (utilisateurs.some((u) => u.username === username || u.email === email)) {
+        return erreur(409, 'Username ou email déjà utilisé');
+      }
+      const user = { id: prochainUtilisateurId++, username, email, password, role: 'CONTRIBUTOR' };
+      utilisateurs.push(user);
+      return json(201, {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        role: user.role,
+        created_at: new Date().toISOString(),
+      });
+    },
+
     'POST /auth/login': ({ corps }) => {
       const identifiant = String(corps?.username_or_email ?? corps?.username ?? '').trim();
-      const user = UTILISATEURS.find((u) => u.username === identifiant && u.password === corps?.password);
+      const user = utilisateurs.find((u) => u.username === identifiant && u.password === corps?.password);
       if (!user) return erreur(401, 'Identifiants incorrects');
       // Comme le backend réel : ni `user`, ni rôle dans la réponse.
       return json(200, { access_token: jetonDe(user), token_type: 'bearer', expires_in: 8 * 3600 });
@@ -245,7 +275,7 @@ export function creerBackend({ maintenant = Date.now(), pannes = {} } = {}) {
         200,
         releves
           .filter((r) => r.status === 'PENDING')
-          .map((r) => ({ ...vueReleve(r), contributor_username: trouver(UTILISATEURS, r.contributor_id)?.username ?? null }))
+          .map((r) => ({ ...vueReleve(r), contributor_username: trouver(utilisateurs, r.contributor_id)?.username ?? null }))
           .sort((a, b) => a.created_at.localeCompare(b.created_at)),
       );
     },
@@ -341,5 +371,5 @@ export function creerBackend({ maintenant = Date.now(), pannes = {} } = {}) {
     return handler ? handler({ search, token, corps }) : erreur(404, 'Not Found');
   }
 
-  return { traiter, remiseAZero, UTILISATEURS };
+  return { traiter, remiseAZero, UTILISATEURS: utilisateurs };
 }

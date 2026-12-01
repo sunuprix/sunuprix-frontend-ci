@@ -49,6 +49,7 @@ export async function render(el, { query } = {}) {
         <p class="champ__erreur" data-zone="erreur" role="alert"></p>
         <button type="submit" class="bouton">Se connecter</button>
       </form>
+      <p class="note">Pas encore de compte ? <a class="lien" href="#/inscription">Créer un compte contributeur</a></p>
     </div>`;
 
   const form = el.querySelector('form');

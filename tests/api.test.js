@@ -27,6 +27,27 @@ describe('client HTTP', () => {
   });
 });
 
+describe('création de compte', () => {
+  it('crée un compte réel puis ouvre la session avec le même mot de passe', async () => {
+    const cree = await http.inscrire({ username: 'awa.diallo', email: 'Awa.Diallo@Example.com', password: 'motdepasse1' });
+    expect(cree).toMatchObject({ username: 'awa.diallo', role: 'CONTRIBUTOR' });
+
+    const r = await http.login({ username: 'awa.diallo', password: 'motdepasse1' });
+    expect(r.user).toMatchObject({ username: 'awa.diallo', role: 'CONTRIBUTOR' });
+  });
+
+  it('refuse un identifiant ou un email déjà utilisé', async () => {
+    await http.inscrire({ username: 'awa.diallo', email: 'awa@example.com', password: 'motdepasse1' });
+    await expect(http.inscrire({ username: 'awa.diallo', email: 'autre@example.com', password: 'motdepasse1' })).rejects.toMatchObject({ status: 409 });
+    await expect(http.inscrire({ username: 'awa2', email: 'awa@example.com', password: 'motdepasse1' })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('refuse les valeurs que le backend rejette (mot de passe court, email invalide)', async () => {
+    await expect(http.inscrire({ username: 'k', email: 'x@y.z', password: 'court' })).rejects.toMatchObject({ status: 422 });
+    await expect(http.inscrire({ username: 'kadi', email: 'sans-arobase', password: 'motdepasse1' })).rejects.toMatchObject({ status: 422 });
+  });
+});
+
 describe('connexion', () => {
   it('envoie exactement les identifiants saisis : aucun compte en dur dans le front', async () => {
     let recu = null;

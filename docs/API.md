@@ -20,6 +20,7 @@ lançant réellement le backend FastAPI (SQLite) puis le frontend branché dessu
 | GET | `/api/products?category_id=&q=` | — | Catalogue, catégories, recherche, contribution |
 | GET | `/api/prices?product_id=&market_id=&limit=&offset=` | — | Accueil, marchés, agrégats |
 | GET | `/api/prices/compare/{product_id}` | — | Page comparaison |
+| POST | `/api/auth/register` | — | Création de compte (`#/inscription`) |
 | POST | `/api/auth/login` | — | Connexion |
 | POST | `/api/prices` | oui (contributor) | Proposer un relevé |
 | GET | `/api/me/prices` | oui (contributor) | Mes contributions |
@@ -27,9 +28,29 @@ lançant réellement le backend FastAPI (SQLite) puis le frontend branché dessu
 | POST | `/api/admin/prices/{id}/approve` | oui (admin) | Modération |
 | POST | `/api/admin/prices/{id}/reject` | oui (admin) | Modération |
 
-Non utilisées par le frontend (présentes côté backend) : `/health`, `POST /api/auth/register`,
+Non utilisées par le frontend (présentes côté backend) : `/health`,
 `GET /api/prices/search`, et les routes d'administration des référentiels
 (`/api/admin/categories|products|markets`).
+
+### POST /api/auth/register
+
+```json
+{ "username": "awa.diallo", "email": "awa.diallo@example.com", "password": "…" }
+```
+
+→ `201`
+
+```json
+{ "id": 7, "username": "awa.diallo", "email": "awa.diallo@example.com", "role": "CONTRIBUTOR",
+  "created_at": "2026-12-01T23:40:00Z" }
+```
+
+- Contraintes du backend (`UserCreate`) : `username` 3 à 60 caractères `[A-Za-z0-9_.-]`, `email` avec un
+  `@` et un domaine contenant un point (mis en minuscules), `password` 8 à 128 caractères.
+- **Le rôle est imposé côté backend** (`CONTRIBUTOR`) : il ne peut pas être choisi par le client.
+- `409` `"Username ou email déjà utilisé"` (identifiant **ou** email), `422` sur valeurs invalides.
+- **La réponse ne contient pas de jeton** : le frontend enchaîne `POST /api/auth/login` avec les mêmes
+  identifiants pour ouvrir la session, puis redirige vers `#/contribuer`.
 
 ### POST /api/auth/login
 

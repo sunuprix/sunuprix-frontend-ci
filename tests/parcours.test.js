@@ -9,13 +9,14 @@ let marches;
 let recherche;
 let comparaison;
 let login;
+let inscription;
 let contribuer;
 let suivis;
 let admin;
 let installerFauxBackend;
 
 beforeAll(async () => {
-  [http, session, { installerFauxBackend }, catalogue, categories, marches, recherche, comparaison, login, contribuer, suivis, admin] =
+  [http, session, { installerFauxBackend }, catalogue, categories, marches, recherche, comparaison, login, inscription, contribuer, suivis, admin] =
     await Promise.all([
       import('../src/api/http.js'),
       import('../src/api/session.js'),
@@ -26,6 +27,7 @@ beforeAll(async () => {
       import('../src/pages/recherche.js'),
       import('../src/pages/comparaison.js'),
       import('../src/pages/login.js'),
+      import('../src/pages/inscription.js'),
       import('../src/pages/contribuer.js'),
       import('../src/pages/mes-contributions.js'),
       import('../src/pages/admin.js'),
@@ -188,6 +190,45 @@ describe('connexion', () => {
     soumettre(el.querySelector('form'));
     await attendre();
     expect(session.getUser()).toMatchObject({ username: 'contributeur.demo', role: 'CONTRIBUTOR' });
+  });
+});
+
+describe('inscription', () => {
+  it('crée un compte depuis le formulaire et ouvre la session', async () => {
+    const el = monter();
+    await inscription.render(el);
+
+    const form = el.querySelector('form');
+    form.elements.username.value = 'awa.diallo';
+    form.elements.email.value = 'awa.diallo@example.com';
+    form.elements.password.value = 'motdepasse1';
+    form.elements.confirmation.value = 'motdepasse1';
+    soumettre(form);
+    await attendre();
+
+    expect(session.getUser()).toMatchObject({ username: 'awa.diallo', role: 'CONTRIBUTOR' });
+    // Le compte existe vraiment côté API : la connexion suivante fonctionne.
+    const r = await http.login({ username: 'awa.diallo', password: 'motdepasse1' });
+    expect(r.access_token).toBeTruthy();
+  });
+
+  it('valide les champs avant tout appel réseau', async () => {
+    const el = monter();
+    await inscription.render(el);
+
+    const form = el.querySelector('form');
+    form.elements.username.value = 'ab';
+    form.elements.email.value = 'pas-un-email';
+    form.elements.password.value = 'court';
+    form.elements.confirmation.value = 'autre';
+    soumettre(form);
+    await attendre();
+
+    expect(el.querySelector('[data-erreur="username"]').textContent).toContain('3 à 60');
+    expect(el.querySelector('[data-erreur="email"]').textContent).toContain('invalide');
+    expect(el.querySelector('[data-erreur="password"]').textContent).toContain('8 caractères');
+    expect(el.querySelector('[data-erreur="confirmation"]').textContent).toContain('correspondent pas');
+    expect(session.getUser()).toBeNull();
   });
 });
 

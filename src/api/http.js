@@ -262,6 +262,15 @@ export async function searchPrices({ q, category_id } = {}) {
 }
 
 /**
+ * Création de compte : `POST /api/auth/register` `{ username, email, password }` → `201` avec
+ * l'utilisateur (`{ id, username, email, role, created_at }`, toujours `CONTRIBUTOR`).
+ * `409` si l'identifiant ou l'email est déjà pris. Ne renvoie pas de jeton : on se connecte ensuite.
+ */
+export function inscrire({ username, email, password }) {
+  return request('POST', '/auth/register', { body: { username, email, password } });
+}
+
+/**
  * Connexion. Le backend réel attend `{ username_or_email, password }` ; le démonstrateur `{ username }`.
  * On envoie les deux clés (Pydantic ignore les champs inconnus). Si le backend n'accepte que le
  * formulaire OAuth2 (422/415 sur du JSON), on rejoue en `x-www-form-urlencoded`. Un 401 n'est jamais rejoué.

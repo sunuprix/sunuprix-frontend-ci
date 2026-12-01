@@ -70,6 +70,16 @@ Aucun compte de démonstration n'est affiché : l'application ne connaît que le
 
 ![Connexion](captures/04-connexion.png)
 
+## 4 bis. Création de compte (`#/inscription`)
+
+Formulaire d'inscription (`POST /api/auth/register`) : identifiant, email, mot de passe et
+confirmation, avec les mêmes contraintes que le backend (3 à 60 caractères, email valide, 8 caractères
+minimum). Le compte est **réellement créé** dans la base du backend, puis la session s'ouvre
+(`POST /api/auth/login`) et l'application mène à `#/contribuer`. Un identifiant ou un email déjà pris
+renvoie `409` et le message s'affiche sous le champ.
+
+![Création de compte](captures/10-inscription.png)
+
 ## 5. Contribution (`#/contribuer`)
 
 Produit, marché groupé par zone, prix, date et source (le backend ne gère pas de photo).
@@ -93,8 +103,8 @@ et refus motivé obligatoire (6 relevés en attente au moment de la capture, don
 
 ## Autres preuves
 
-- **Contrat d'API** : [`API.md`](API.md) — les 12 routes, formes de réponse et codes d'erreur.
-- **Tests** : `npm test` — 60 tests, dont les parcours de pages exécutés sur le vrai client HTTP
+- **Contrat d'API** : [`API.md`](API.md) — les 13 routes, formes de réponse et codes d'erreur.
+- **Tests** : `npm test` — 65 tests, dont les parcours de pages exécutés sur le vrai client HTTP
   branché sur le serveur simulé du contrat.
 - **Vérification de bout en bout** : front branché sur le vrai backend (connexion, contribution,
   approbation admin) — voir `QUESTIONS_API.md` pour les écarts restants côté backend.

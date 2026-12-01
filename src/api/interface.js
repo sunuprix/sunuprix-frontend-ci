@@ -11,6 +11,7 @@ export const METHODES = [
   'getPrices',
   'comparePrices',
   'searchPrices',
+  'inscrire',
   'login',
   'submitPrice',
   'getMyPrices',

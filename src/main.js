@@ -10,6 +10,7 @@ import * as marches from './pages/marches.js';
 import * as recherche from './pages/recherche.js';
 import * as comparaison from './pages/comparaison.js';
 import * as login from './pages/login.js';
+import * as inscription from './pages/inscription.js';
 import * as contribuer from './pages/contribuer.js';
 import * as mesContributions from './pages/mes-contributions.js';
 import * as admin from './pages/admin.js';
@@ -22,6 +23,7 @@ const routes = [
   { path: '/recherche', title: 'Recherche', render: recherche.render },
   { path: '/comparer/:id', title: 'Comparaison', render: comparaison.render },
   { path: '/connexion', title: 'Connexion', render: login.render },
+  { path: '/inscription', title: 'Créer un compte', render: inscription.render },
   // Le backend autorise CONTRIBUTOR et ADMIN sur ces routes (dependencies.contributor) :
   // on aligne les gardes pour éviter qu'un administrateur soit renvoyé sans explication.
   { path: '/contribuer', title: 'Contribuer', render: contribuer.render, roles: ['CONTRIBUTOR', 'ADMIN'] },
