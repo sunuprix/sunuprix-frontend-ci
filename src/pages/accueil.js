@@ -114,7 +114,8 @@ async function chargerStats(dl) {
 function afficherApercu(zone, produits) {
   const lignes = produits
     .filter((p) => p.lowest_observation)
-    .sort((a, b) => b.approved_count - a.approved_count)
+    // « Derniers prix publiés » : le plus récent d'abord, pas le plus observé.
+    .sort((a, b) => b.lowest_observation.observed_at.localeCompare(a.lowest_observation.observed_at))
     .slice(0, 6)
     .map((p) => {
       const o = p.lowest_observation;

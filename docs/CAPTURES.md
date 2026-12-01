@@ -15,6 +15,13 @@ npm run dev           # terminal 2 — http://localhost:5173
 ```
 Comptes du serveur de démonstration : `contributeur.demo` et `admin.demo`, mot de passe `demo1234`.
 
+## 0. Accueil (`#/`)
+
+Hero éditorial, chiffres clés calculés depuis l'API (produits, marchés, relevés approuvés) et
+« Derniers prix publiés » triés par date d'observation décroissante.
+
+![Accueil](captures/00-accueil.png)
+
 ## 1. Catalogue (`#/catalogue`)
 
 Onglets Produits / Catégories / Marchés, filtre par catégorie, unité, nombre de marchés et de

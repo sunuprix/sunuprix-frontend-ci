@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatFCFA, escapeHtml } from '../src/utils/format.js';
+import { formatFCFA, escapeHtml, urlSure } from '../src/utils/format.js';
 import { ageEnJours, estAncien, libelleFraicheur, SEUIL_ANCIEN_JOURS } from '../src/utils/fraicheur.js';
 import { validerContribution, PHOTO_TAILLE_MAX } from '../src/utils/validation.js';
 
@@ -10,6 +10,22 @@ describe('formatFCFA', () => {
     expect(espaces(formatFCFA(1250))).toBe('1 250 FCFA');
     expect(espaces(formatFCFA(1500000))).toBe('1 500 000 FCFA');
     expect(formatFCFA(90)).toBe('90 FCFA');
+  });
+});
+
+describe('urlSure', () => {
+  it('accepte http(s), chemin interne et image en data URI', () => {
+    expect(urlSure('https://exemple.sn/photo.jpg')).toBe('https://exemple.sn/photo.jpg');
+    expect(urlSure('/captures/02-recherche.png')).toBe('/captures/02-recherche.png');
+    expect(urlSure('data:image/png;base64,AAA')).toBe('data:image/png;base64,AAA');
+  });
+
+  it('refuse les URL qui sortent du site et les schémas dangereux', () => {
+    expect(urlSure('//exemple.sn/phish')).toBe('');
+    expect(urlSure('/\\exemple.sn/phish')).toBe('');
+    expect(urlSure('javascript:alert(1)')).toBe('');
+    expect(urlSure('data:text/html,<script>')).toBe('');
+    expect(urlSure(null)).toBe('');
   });
 });
 

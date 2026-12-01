@@ -27,6 +27,8 @@ describe('page d’accueil', () => {
     const lignes = el.querySelectorAll('[data-zone="apercu"] tbody tr');
     expect(lignes.length).toBe(6);
     expect(lignes[0].querySelector('a').getAttribute('href')).toMatch(/^#\/comparer\/\d+$/);
+    // « Derniers prix publiés » : tri par date d'observation décroissante, pas par nombre de relevés.
+    expect(lignes[0].textContent).toContain('Poisson yaboye');
     expect(el.textContent).toContain('non garanti actuel');
     expect(el.textContent).not.toMatch(/prix garanti|officiel/i);
     el.remove();

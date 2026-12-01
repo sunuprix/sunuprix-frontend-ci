@@ -24,6 +24,8 @@
 - Un administrateur ne peut pas soumettre de relevé (rôle `CONTRIBUTOR` requis), conformément à l'annexe A.
 - `GET /health` n'est pas appelé par le frontend : aucune page n'en a besoin. Le conteneur frontend expose son propre `/healthz`.
 - Dates affichées dans le fuseau `Africa/Dakar` (UTC+0).
+- Les URL venant de l'API (`photo_url`) ne sont rendues comme lien que si elles sont `http(s)://`, un chemin interne (`/x`, jamais `//hote` ni `/\hote`) ou une image `data:` : tout le reste est ignoré (`urlSure`).
+- « Derniers prix publiés » de l'accueil est trié par date d'observation décroissante (le titre décrit le tri).
 
 ## Métier
 - « Ancien relevé » : plus de **30 jours** (`SEUIL_ANCIEN_JOURS` dans `src/utils/fraicheur.js`).
