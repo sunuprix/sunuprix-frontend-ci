@@ -27,6 +27,63 @@ describe('client HTTP', () => {
   });
 });
 
+describe('connexion', () => {
+  it('envoie exactement les identifiants saisis : aucun compte en dur dans le front', async () => {
+    let recu = null;
+    globalThis.fetch = async (_url, init = {}) => {
+      recu = JSON.parse(init.body);
+      return new Response(
+        JSON.stringify({ access_token: 'jwt', token_type: 'bearer', user: { id: 3, username: recu.username, role: 'CONTRIBUTOR' } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+
+    const r = await http.login({ username: 'jordie', password: 'monmotdepasse' });
+    expect(recu).toEqual({ username: 'jordie', password: 'monmotdepasse' });
+    expect(r.user.username).toBe('jordie');
+  });
+
+  it('rejette un compte inconnu avec le message du backend', async () => {
+    await expect(http.login({ username: 'inconnu', password: 'x' })).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('rejoue en formulaire OAuth2 quand le backend refuse le JSON', async () => {
+    const vus = [];
+    globalThis.fetch = async (_url, init = {}) => {
+      const type = String(init.headers?.['Content-Type'] ?? 'aucun');
+      vus.push(type);
+      if (type !== 'application/x-www-form-urlencoded') {
+        return new Response(JSON.stringify({ detail: [{ msg: 'field required', loc: ['body', 'username'] }] }), {
+          status: 422,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      expect(String(init.body)).toContain('username=jordie');
+      return new Response(
+        JSON.stringify({ access_token: 'jwt', token_type: 'bearer', user: { id: 7, username: 'jordie', role: 'ADMIN' } }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      );
+    };
+
+    const r = await http.login({ username: 'jordie', password: 'secret' });
+    expect(r).toMatchObject({ access_token: 'jwt', user: { username: 'jordie', role: 'ADMIN' } });
+    expect(vus).toEqual(['application/json', 'application/x-www-form-urlencoded']);
+  });
+
+  it('ne rejoue pas un identifiant refusé (401)', async () => {
+    let appels = 0;
+    globalThis.fetch = async () => {
+      appels += 1;
+      return new Response(JSON.stringify({ detail: 'Identifiants invalides' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    };
+    await expect(http.login({ username: 'jordie', password: 'faux' })).rejects.toMatchObject({ status: 401 });
+    expect(appels).toBe(1);
+  });
+});
+
 describe('agrégats du catalogue calculés côté client (F1)', () => {
   it('complète la table products brute avec catégorie, compteurs et plus bas relevé', async () => {
     const produits = await http.getProducts();

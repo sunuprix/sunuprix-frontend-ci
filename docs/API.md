@@ -102,8 +102,13 @@ Corps JSON `{ "username", "password" }`.
 ```
 
 `role` ∈ `CONTRIBUTOR` | `ADMIN`. `401` si les identifiants sont faux.
-Le frontend exige `user.role` : si FastAPI utilise `OAuth2PasswordRequestForm`, il faut soit
-accepter ce corps JSON, soit ajouter `GET /api/me` (voir `QUESTIONS_API.md`).
+
+Le frontend envoie d'abord ce corps JSON. Si le backend refuse (`422`/`415`), il **rejoue la même
+connexion en `application/x-www-form-urlencoded`** (`username`/`password`), ce qui couvre
+`OAuth2PasswordRequestForm` de FastAPI : un compte réel fonctionne donc quel que soit le style choisi
+par le backend. Un `401` n'est jamais rejoué. Le frontend exige `user.role` : si le backend renvoie
+seulement le jeton, il faut ajouter `GET /api/me` (voir `QUESTIONS_API.md`).
+Il n'y a **aucune inscription** dans le frontend : les comptes sont créés côté backend.
 
 ### POST /api/prices
 

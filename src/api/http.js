@@ -42,7 +42,10 @@ async function request(method, path, { query, body } = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   let payload;
   if (body instanceof FormData) payload = body; // le navigateur pose lui-même le Content-Type multipart
-  else if (body !== undefined) {
+  else if (body instanceof URLSearchParams) {
+    headers['Content-Type'] = 'application/x-www-form-urlencoded';
+    payload = body;
+  } else if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
@@ -140,7 +143,23 @@ export async function searchPrices({ q, category_id } = {}) {
   }
 }
 
-export const login = ({ username, password }) => request('POST', '/auth/login', { body: { username, password } });
+/**
+ * Connexion. Le contrat envoie du JSON ; si le backend n'accepte que le formulaire OAuth2
+ * (`OAuth2PasswordRequestForm` de FastAPI répond 422/415 sur du JSON), on rejoue le même
+ * identifiant en `x-www-form-urlencoded`. Le message d'origine est conservé si les deux échouent.
+ */
+export async function login({ username, password }) {
+  try {
+    return await request('POST', '/auth/login', { body: { username, password } });
+  } catch (err) {
+    if (err?.status !== 415 && err?.status !== 422) throw err;
+    try {
+      return await request('POST', '/auth/login', { body: new URLSearchParams({ username, password }) });
+    } catch {
+      throw err;
+    }
+  }
+}
 export const submitPrice = (formData) => request('POST', '/prices', { body: formData });
 export const getMyPrices = () => request('GET', '/me/prices');
 export const getPendingPrices = () => request('GET', '/admin/prices/pending');
