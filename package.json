@@ -6,6 +6,7 @@
   "description": "Frontend SunuPrix : consultation et comparaison des prix observés dans les marchés sénégalais",
   "scripts": {
     "dev": "vite",
+    "api:demo": "node tools/serveur-demo.js",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run"

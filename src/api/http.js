@@ -1,4 +1,6 @@
 // Client réel : fetch vers l'API FastAPI, URL de base relative (/api) servie par nginx ou le proxy Vite.
+// Le contrat est décrit dans docs/API.md. Le backend ne fournit que les tables brutes : les agrégats
+// du catalogue (nom de catégorie, nombre de marchés, plus bas relevé) sont calculés ici.
 import { getToken } from './session.js';
 
 const BASE = '/api';
@@ -58,13 +60,90 @@ async function request(method, path, { query, body } = {}) {
 
 export const getCategories = () => request('GET', '/categories');
 export const getMarkets = () => request('GET', '/markets');
-export const getProducts = ({ category_id } = {}) => request('GET', '/products', { query: { category_id } });
+
 export const getPrices = ({ product_id, market_id } = {}) => request('GET', '/prices', { query: { product_id, market_id } });
-export const comparePrices = (productId) => request('GET', `/prices/compare/${encodeURIComponent(productId)}`);
-export const searchPrices = ({ q, category_id } = {}) => request('GET', '/prices/search', { query: { q, category_id } });
+
+/** Recherche insensible aux accents et à la casse (repli local si la route n'existe pas). */
+export const normaliserRecherche = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .trim();
+
+const aDesAgregats = (p) =>
+  Boolean(p) && p.category_name !== undefined && p.markets_count !== undefined && p.approved_count !== undefined;
+
+/**
+ * Complète la table `products` avec les agrégats attendus par les vues (F1) :
+ * nom de catégorie, nombre de marchés distincts, nombre de relevés approuvés et plus bas relevé.
+ * Un champ déjà fourni par le backend est conservé tel quel.
+ */
+export function enrichirProduits(produits, categories, releves) {
+  const nomCategorie = new Map(categories.map((c) => [c.id, c.name]));
+  const approuvesParProduit = new Map();
+  for (const r of releves) {
+    if (r.status && r.status !== 'APPROVED') continue;
+    const liste = approuvesParProduit.get(r.product_id) ?? [];
+    liste.push(r);
+    approuvesParProduit.set(r.product_id, liste);
+  }
+
+  return produits.map((p) => {
+    const obs = approuvesParProduit.get(p.id) ?? [];
+    const plusBas = obs.reduce((min, r) => (!min || r.price < min.price ? r : min), null);
+    return {
+      ...p,
+      category_name: p.category_name ?? nomCategorie.get(p.category_id) ?? '—',
+      markets_count: p.markets_count ?? new Set(obs.map((r) => r.market_id)).size,
+      approved_count: p.approved_count ?? obs.length,
+      lowest_observation:
+        p.lowest_observation !== undefined
+          ? p.lowest_observation
+          : plusBas
+            ? { price: plusBas.price, observed_at: plusBas.observed_at, market_name: plusBas.market_name }
+            : null,
+    };
+  });
+}
+
+async function completerProduits(produits) {
+  if (!produits.length || produits.every(aDesAgregats)) return produits;
+  const [categories, releves] = await Promise.all([getCategories(), getPrices()]);
+  return enrichirProduits(produits, categories, releves);
+}
+
+export async function getProducts({ category_id } = {}) {
+  const produits = await request('GET', '/products', { query: { category_id } });
+  return completerProduits(produits);
+}
+
+export async function comparePrices(productId) {
+  const donnees = await request('GET', `/prices/compare/${encodeURIComponent(productId)}`);
+  if (aDesAgregats(donnees?.product)) return donnees;
+  // Le backend renvoie la table `products` brute : on complète le produit comme au catalogue.
+  const categories = await getCategories();
+  const [produit] = enrichirProduits([donnees.product], categories, donnees.observations ?? []);
+  return { ...donnees, product: produit };
+}
+
+export async function searchPrices({ q, category_id } = {}) {
+  try {
+    return await completerProduits(await request('GET', '/prices/search', { query: { q, category_id } }));
+  } catch (err) {
+    // Route absente du backend (déploiement plus ancien) : on filtre le catalogue côté client.
+    if (err?.status !== 404) throw err;
+    const terme = normaliserRecherche(q);
+    const produits = await getProducts({ category_id });
+    return produits.filter((p) => normaliserRecherche(p.name).includes(terme));
+  }
+}
+
 export const login = ({ username, password }) => request('POST', '/auth/login', { body: { username, password } });
 export const submitPrice = (formData) => request('POST', '/prices', { body: formData });
 export const getMyPrices = () => request('GET', '/me/prices');
 export const getPendingPrices = () => request('GET', '/admin/prices/pending');
 export const approvePrice = (id) => request('POST', `/admin/prices/${encodeURIComponent(id)}/approve`);
-export const rejectPrice = (id, reason) => request('POST', `/admin/prices/${encodeURIComponent(id)}/reject`, { body: { reason } });
+export const rejectPrice = (id, reason) =>
+  request('POST', `/admin/prices/${encodeURIComponent(id)}/reject`, { body: { reason } });

@@ -1,7 +1,6 @@
 import './styles/fonts.css';
 import './styles/main.css';
 import { startRouter } from './router.js';
-import { USE_MOCK } from './api/interface.js';
 import { getUser, clearSession } from './api/session.js';
 import { escapeHtml } from './utils/format.js';
 import * as accueil from './pages/accueil.js';
@@ -67,7 +66,6 @@ function renderNav() {
 
 const contenu = document.getElementById('contenu');
 
-document.getElementById('bandeau-demo').hidden = !USE_MOCK;
 startRouter(routes, {
   container: contenu,
   guard,

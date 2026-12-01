@@ -4,9 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# false = vrai backend via /api ; true = données fictives (démo sans backend)
-ARG VITE_USE_MOCK=false
-ENV VITE_USE_MOCK=$VITE_USE_MOCK
+# Le build appelle l'API réelle via /api (relayée par nginx vers BACKEND_URL).
 RUN npm run build
 
 # Étape 2 : nginx sert dist/ et relaie /api vers le backend

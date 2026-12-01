@@ -15,13 +15,14 @@
 - Les gris du thème respectent le contraste AA sur fond blanc (`--ink-3` = #6b7280).
 
 ## Technique
-- `src/api/session.js` ajouté (absent de la structure du prompt) : stockage du jeton en sessionStorage, partagé par le client réel et le mock.
-- `ApiError` (status, message, details) est la seule forme d'erreur que voient les pages, en mode réel comme en mode simulé.
+- `src/api/session.js` ajouté (absent de la structure du prompt) : stockage du jeton JWT en sessionStorage.
+- **Aucune donnée fictive dans l'application** : les pages n'appellent que `src/api/http.js` (contrat dans `docs/API.md`). Les agrégats du catalogue sont calculés par ce client quand le backend ne les fournit pas.
+- `tools/serveur-simule.js` implémente le contrat pour les tests (derrière un faux `fetch`) et pour `npm run api:demo`, qui permet de travailler ou de faire des captures sans backend.
+- `ApiError` (status, message, details) est la seule forme d'erreur que voient les pages.
 - Un 401 sur toute route sauf `login` vide la session et renvoie vers `#/connexion?retour=…`.
 - Les gardes de route redirigent un rôle non autorisé vers le catalogue (ergonomie uniquement).
 - Un administrateur ne peut pas soumettre de relevé (rôle `CONTRIBUTOR` requis), conformément à l'annexe A.
 - `GET /health` n'est pas appelé par le frontend : aucune page n'en a besoin. Le conteneur frontend expose son propre `/healthz`.
-- Le mock est inclus dans le bundle même en mode réel (quelques Ko) ; le bandeau « données fictives » ne s'affiche qu'en mode simulé.
 - Dates affichées dans le fuseau `Africa/Dakar` (UTC+0).
 
 ## Métier
@@ -29,5 +30,5 @@
 - Photo : JPEG, PNG ou WebP, **5 Mo** maximum (`src/utils/validation.js`). Seuils à aligner avec le backend.
 - Champ « source ou note » considéré comme **obligatoire** (cahier §24 : « source/note »).
 - Prix en FCFA entiers affichés sans décimales.
-- Alertes de modération du mock : écart de plus de 30 % avec la moyenne des relevés approuvés du produit (seuil fictif ; le vrai seuil est côté backend).
-- Badge « corroboré » du mock : au moins un autre relevé approuvé du même produit à ±10 %.
+- Alertes de modération et badge « corroboré » sont décidés par le backend (`alerts`, `reliability_labels`) : le serveur de démonstration ne fait qu'imiter ces règles (
+  écart > 30 % avec la moyenne du produit ; autre relevé à ±10 %).

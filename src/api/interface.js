@@ -1,13 +1,8 @@
-// Seul point d'entrée des pages vers l'API. Passer au vrai backend = VITE_USE_MOCK=false, rien d'autre.
+// Seul point d'entrée des pages vers l'API : le client réel (src/api/http.js), sans données fictives.
 import * as http from './http.js';
-import * as mock from './mock.js';
 import { clearSession } from './session.js';
 
 export { ApiError } from './http.js';
-
-// shortcut: le mock est inclus dans le bundle même en mode réel (quelques Ko) ; passer à un import() dynamique s'il grossit.
-export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true';
-const impl = USE_MOCK ? mock : http;
 
 export const METHODES = [
   'getCategories',
@@ -30,7 +25,7 @@ export const api = Object.fromEntries(
     nom,
     async (...args) => {
       try {
-        return await impl[nom](...args);
+        return await http[nom](...args);
       } catch (err) {
         if (err?.status === 401 && nom !== 'login') {
           clearSession();
