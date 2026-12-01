@@ -25,7 +25,11 @@ Comptes du serveur de démonstration : `contributeur.demo` et `admin.demo`, mot 
 
 ## Contrat d'API
 Toutes les routes consommées, leurs formes de réponse et les codes d'erreur sont décrits dans
-[`docs/API.md`](docs/API.md). Le client unique est `src/api/http.js` ; il complète lui-même les
+[`docs/API.md`](docs/API.md), aligné sur le backend réel **`sunuprix/sunuprix-backend-ci`** :
+connexion `{ username_or_email, password }` répondant un JWT (le rôle est dedans), relevés joints
+(`product`, `market`, `area`), contribution en **JSON sans photo** (le backend n'en gère pas),
+recherche via `/api/products?q=`. Les points restant à arbitrer sont dans
+[`docs/QUESTIONS_API.md`](docs/QUESTIONS_API.md). Le client unique est `src/api/http.js` ; il complète lui-même les
 agrégats du catalogue (`category_name`, `markets_count`, `approved_count`, `lowest_observation`)
 quand le backend renvoie les tables brutes.
 

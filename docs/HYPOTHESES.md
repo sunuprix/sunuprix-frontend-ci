@@ -29,7 +29,7 @@
 
 ## Métier
 - « Ancien relevé » : plus de **30 jours** (`SEUIL_ANCIEN_JOURS` dans `src/utils/fraicheur.js`).
-- Photo : JPEG, PNG ou WebP, **5 Mo** maximum (`src/utils/validation.js`). Seuils à aligner avec le backend.
+- **Pas de photo** : le backend (`sunuprix-backend-ci`) n'a ni colonne `photo_url` ni upload. Le formulaire de contribution n'en propose donc pas ; `urlSure` reste utilisé pour tout `photo_url` qu'un autre déploiement renverrait.
 - Champ « source ou note » considéré comme **obligatoire** (cahier §24 : « source/note »).
 - Prix en FCFA entiers affichés sans décimales.
 - Alertes de modération et badge « corroboré » sont décidés par le backend (`alerts`, `reliability_labels`) : le serveur de démonstration ne fait qu'imiter ces règles (

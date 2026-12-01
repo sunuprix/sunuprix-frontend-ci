@@ -46,7 +46,7 @@ Marchés, zone, nombre de produits suivis, relevés approuvés et disponibilité
 
 ## 2. Recherche (`#/recherche?q=huile`)
 
-Recherche par nom (accents et casse ignorés) et catégorie via `GET /api/prices/search` ; repli
+Recherche par nom (accents et casse ignorés) et catégorie via `GET /api/products?q=&category_id=` ; repli
 automatique sur le catalogue si la route n'est pas déployée. Chaque résultat mène à la comparaison.
 
 ![Recherche](captures/02-recherche.png)
@@ -68,14 +68,14 @@ Aucun compte de démonstration n'est affiché : l'application ne connaît que le
 
 ## 5. Contribution (`#/contribuer`)
 
-Produit, marché groupé par zone, prix, date, source et photo facultative (JPEG/PNG/WebP, 5 Mo).
-Validation côté client avant l'envoi `multipart/form-data` vers `POST /api/prices`.
+Produit, marché groupé par zone, prix, date et source (le backend ne gère pas de photo).
+Validation côté client avant l'envoi JSON vers `POST /api/prices`.
 
 ![Contribution](captures/05-contribuer.png)
 
 ## 6. Suivi des contributions (`#/mes-contributions`)
 
-Compteurs par statut, filtre, tableau avec motif de refus et lien vers la photo
+Compteurs par statut et filtre ; le motif de refus n'est pas encore exposé par l'API (voir QUESTIONS_API)
 (`GET /api/me/prices`). La capture est limitée au haut de la liste.
 
 ![Mes contributions](captures/06-mes-contributions.png)

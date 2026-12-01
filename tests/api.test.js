@@ -39,7 +39,8 @@ describe('connexion', () => {
     };
 
     const r = await http.login({ username: 'jordie', password: 'monmotdepasse' });
-    expect(recu).toEqual({ username: 'jordie', password: 'monmotdepasse' });
+    // `username_or_email` est ce qu'attend le backend réel ; `username` couvre le démonstrateur.
+    expect(recu).toEqual({ username_or_email: 'jordie', username: 'jordie', password: 'monmotdepasse' });
     expect(r.user.username).toBe('jordie');
   });
 
@@ -233,12 +234,10 @@ describe('vues publiques', () => {
     await expect(http.searchPrices({ q: '  ' })).rejects.toMatchObject({ status: 422 });
   });
 
-  it('replie la recherche sur le catalogue si la route /prices/search est absente', async () => {
-    installerFauxBackend({ recherche: false });
-    const r = await http.searchPrices({ q: 'HUILE' });
-    expect(r.map((p) => p.id).sort()).toEqual([4, 5]);
-    expect(r.every((p) => p.approved_count >= 0 && p.category_name)).toBe(true);
-    expect((await http.searchPrices({ q: 'legume' }))).toEqual([]);
+  it('recherche côté serveur (q) et renvoie des produits complets', async () => {
+    const r = await http.searchPrices({ q: 'oeuf' });
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ id: 12, name: 'Œuf', category_name: 'Épicerie', approved_count: expect.any(Number) });
   });
 });
 
@@ -261,49 +260,42 @@ describe('authentification et rôles', () => {
 });
 
 describe('contribution puis modération', () => {
-  const formulaire = (champs) => {
-    const fd = new FormData();
-    for (const [k, v] of Object.entries(champs)) fd.append(k, v);
-    return fd;
-  };
   const releve = {
-    product_id: '3',
-    market_id: '3',
-    price: '410',
+    product_id: 3,
+    market_id: 3,
+    price: 410,
     observed_at: new Date(Date.now() - 3_600_000).toISOString(),
     source_note: 'Test',
   };
 
-  it('envoie un multipart, garde le relevé PENDING invisible, puis l’admin l’approuve', async () => {
+  it('envoie un JSON, garde le relevé PENDING invisible, puis l’admin l’approuve', async () => {
     await seConnecter('contributeur.demo');
-    const r = await http.submitPrice(formulaire(releve));
+    const r = await http.submitPrice(releve);
     expect(r).toMatchObject({ id: expect.any(Number), status: 'PENDING' });
     expect((await http.getPrices()).some((p) => p.id === r.id)).toBe(false);
     expect((await http.getMyPrices()).find((p) => p.id === r.id).status).toBe('PENDING');
-    await expect(http.submitPrice(formulaire(releve))).rejects.toMatchObject({ status: 409 });
+    await expect(http.submitPrice(releve)).rejects.toMatchObject({ status: 409 });
 
     await seConnecter('admin.demo');
     const file = await http.getPendingPrices();
     expect(file.every((p) => p.status === 'PENDING' && Array.isArray(p.alerts))).toBe(true);
+    expect(file.some((p) => p.contributor_username)).toBe(true);
     await http.approvePrice(r.id);
     expect((await http.getPrices()).some((p) => p.id === r.id)).toBe(true);
     await expect(http.approvePrice(r.id)).rejects.toMatchObject({ status: 409 });
   });
 
-  it('rejette avec motif obligatoire, et le contributeur voit le motif', async () => {
+  it('refuse un refus sans motif et passe le relevé en REJECTED', async () => {
     await seConnecter('admin.demo');
     const [premier] = await http.getPendingPrices();
     await expect(http.rejectPrice(premier.id, ' ')).rejects.toMatchObject({ status: 422 });
-    await http.rejectPrice(premier.id, 'Photo illisible');
+    await http.rejectPrice(premier.id, 'Prix incohérent');
     await seConnecter('contributeur.demo');
-    expect((await http.getMyPrices()).find((p) => p.id === premier.id)).toMatchObject({
-      status: 'REJECTED',
-      reason: 'Photo illisible',
-    });
+    expect((await http.getMyPrices()).find((p) => p.id === premier.id).status).toBe('REJECTED');
   });
 
   it('refuse un prix négatif côté serveur aussi', async () => {
     await seConnecter('contributeur.demo');
-    await expect(http.submitPrice(formulaire({ ...releve, price: '-1' }))).rejects.toMatchObject({ status: 422 });
+    await expect(http.submitPrice({ ...releve, price: -1 })).rejects.toMatchObject({ status: 422 });
   });
 });

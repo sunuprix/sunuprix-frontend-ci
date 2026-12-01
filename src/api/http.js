@@ -1,6 +1,11 @@
-// Client réel : fetch vers l'API FastAPI, URL de base relative (/api) servie par nginx ou le proxy Vite.
-// Le contrat est décrit dans docs/API.md. Le backend ne fournit que les tables brutes : les agrégats
-// du catalogue (nom de catégorie, nombre de marchés, plus bas relevé) sont calculés ici.
+// Client réel : fetch vers l'API FastAPI (sunuprix-backend-ci), URL de base relative (/api) servie par
+// nginx ou le proxy Vite. Le contrat de référence est docs/API.md ; il suit le backend réel :
+//   - connexion : { username_or_email, password } -> { access_token, token_type, expires_in }
+//     (le rôle est dans le JWT ; le backend ne renvoie pas d'objet `user`) ;
+//   - relevés : `product` / `market` (noms), `area`, `unit`, `reliability`, pas de jointure à faire ;
+//   - contribution : JSON (pas de multipart, le backend n'a pas de photo) ;
+//   - le backend ne fournit pas les agrégats du catalogue : ils sont calculés ici.
+// Les alias tolérants ci-dessous acceptent aussi les variantes déjà vues côté démonstrateur.
 import { getToken } from './session.js';
 
 const BASE = '/api';
@@ -32,9 +37,9 @@ function messageErreur(data, status) {
   return MESSAGES[status] || 'Le serveur a rencontré un problème. Réessayez plus tard.';
 }
 
-// --- Tolérance au contrat du backend -------------------------------------
-// Le backend peut répondre en tableau direct ou en objet enveloppé, renvoyer des relevés
-// bruts (jointures absentes), un rôle en minuscules ou seulement un jeton.
+// --- Tolérance au contrat ------------------------------------------------
+// Le backend réel est la référence ; ces aides acceptent en plus les variantes déjà rencontrées
+// (réponse enveloppée, rôle en minuscules, jeton seul, relevé avec ou sans jointures).
 
 /** Déballe une liste : tableau direct ou objet `{ items | data | results }`. */
 export function liste(donnees) {
@@ -53,13 +58,13 @@ export function normaliserRole(role) {
   return 'CONTRIBUTOR';
 }
 
-/** Infos minimales d'un JWT quand le backend ne renvoie pas d'objet `user`. */
+/** Infos minimales d'un JWT quand le backend ne renvoie pas d'objet `user` (cas du backend réel). */
 function utilisateurDuJeton(jeton) {
   try {
     const charge = JSON.parse(atob(String(jeton).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
     return {
       id: charge.sub ?? charge.id ?? charge.user_id ?? null,
-      username: charge.username ?? charge.preferred_username ?? charge.sub ?? charge.email ?? null,
+      username: charge.username ?? charge.preferred_username ?? charge.email ?? null,
       role: charge.role ?? charge.roles?.[0] ?? charge.scope ?? null,
     };
   } catch {
@@ -67,18 +72,17 @@ function utilisateurDuJeton(jeton) {
   }
 }
 
-/** Réponse de connexion normalisée : `access_token` + `user.role` garantis si le backend les donne. */
-export function normaliserSession(donnees) {
+/**
+ * Réponse de connexion normalisée : jeton + `user.role` garantis.
+ * `identifiant` (ce que l'utilisateur a saisi) sert de nom affiché quand le JWT ne contient
+ * qu'un identifiant technique — c'est le cas du backend réel.
+ */
+export function normaliserSession(donnees, identifiant = null) {
   const jeton = donnees?.access_token ?? donnees?.accessToken ?? donnees?.token ?? donnees?.jwt ?? null;
-  const brut = donnees?.user ?? donnees?.utilisateur ?? (jeton ? utilisateurDuJeton(jeton) : null);
-  const user = brut
-    ? {
-        ...brut,
-        id: brut.id ?? null,
-        username: brut.username ?? brut.email ?? brut.login ?? '—',
-        role: normaliserRole(brut.role ?? brut.role_name),
-      }
-    : null;
+  const brut = donnees?.user ?? donnees?.utilisateur ?? (jeton ? utilisateurDuJeton(jeton) : null) ?? {};
+  const username = identifiant ?? brut.username ?? brut.email ?? brut.login ?? null;
+  const role = normaliserRole(brut.role ?? brut.role_name);
+  const user = username || role ? { ...brut, id: brut.id ?? null, username: username ?? '—', role } : null;
   return { ...donnees, access_token: jeton, token_type: donnees?.token_type ?? 'bearer', user };
 }
 
@@ -114,13 +118,29 @@ async function request(method, path, { query, body } = {}) {
 export const getCategories = async () => liste(await request('GET', '/categories'));
 export const getMarkets = async () => liste(await request('GET', '/markets'));
 
+/** Nom d'un champ qui peut être une chaîne (nom joint) ou un objet `{ name }`. */
+const nomDe = (valeur) => (typeof valeur === 'string' ? valeur : valeur?.name ?? null);
+const nombre = (valeur) => {
+  const n = Number(valeur);
+  return Number.isFinite(n) ? n : valeur;
+};
+
 /**
- * Complète les relevés bruts : si le backend ne joint pas `product_name`, `market_name`,
- * `unit` et `market_area`, ils sont déduits de `/products` et `/markets` (une seule paire d'appels).
+ * Normalise les relevés : le backend réel renvoie `product` / `market` / `area` / `unit` / `reliability`.
+ * Si un déploiement plus ancien ne joint rien, les noms sont complétés depuis `/products` et `/markets`
+ * (une seule paire d'appels, et seulement si nécessaire).
  */
 async function completerReleves(releves) {
-  const bruts = liste(releves).map((r) => ({ ...r, price: Number(r.price), status: r.status ?? 'APPROVED' }));
-  const manque = bruts.some((r) => !r.product_name || !r.market_name || r.unit === undefined || r.market_area === undefined);
+  const bruts = liste(releves).map((r) => ({
+    ...r,
+    price: nombre(r.price),
+    status: r.status ?? 'APPROVED',
+    product_name: r.product_name ?? nomDe(r.product),
+    market_name: r.market_name ?? nomDe(r.market),
+    market_area: r.market_area ?? r.area ?? r.zone ?? null,
+    reliability_labels: r.reliability_labels ?? [],
+  }));
+  const manque = bruts.some((r) => !r.product_name || !r.market_name || r.unit === undefined || r.market_area == null);
   if (!bruts.length || !manque) return bruts;
 
   const [produits, marches] = await Promise.all([request('GET', '/products'), request('GET', '/markets')]);
@@ -135,7 +155,7 @@ async function completerReleves(releves) {
       product_name: r.product_name ?? p.name ?? '—',
       unit: r.unit ?? p.unit ?? '',
       market_name: r.market_name ?? m.name ?? '—',
-      market_area: r.market_area ?? m.area ?? '',
+      market_area: r.market_area ?? m.area ?? m.zone ?? '',
     };
   });
 }
@@ -148,20 +168,11 @@ const normaliserAlertes = (alertes) =>
 export const getPrices = async ({ product_id, market_id } = {}) =>
   completerReleves(await request('GET', '/prices', { query: { product_id, market_id } }));
 
-/** Recherche insensible aux accents et à la casse (repli local si la route n'existe pas). */
-export const normaliserRecherche = (s) =>
-  String(s ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/œ/g, 'oe')
-    .trim();
-
 const aDesAgregats = (p) =>
   Boolean(p) && p.category_name !== undefined && p.markets_count !== undefined && p.approved_count !== undefined;
 
 /**
- * Complète la table `products` avec les agrégats attendus par les vues (F1) :
+ * Complète la table `products` avec les agrégats attendus par les vues :
  * nom de catégorie, nombre de marchés distincts, nombre de relevés approuvés et plus bas relevé.
  * Un champ déjà fourni par le backend est conservé tel quel.
  */
@@ -170,9 +181,9 @@ export function enrichirProduits(produits, categories, releves) {
   const approuvesParProduit = new Map();
   for (const r of releves) {
     if (r.status && r.status !== 'APPROVED') continue;
-    const liste = approuvesParProduit.get(r.product_id) ?? [];
-    liste.push(r);
-    approuvesParProduit.set(r.product_id, liste);
+    const listeProduit = approuvesParProduit.get(r.product_id) ?? [];
+    listeProduit.push(r);
+    approuvesParProduit.set(r.product_id, listeProduit);
   }
 
   return produits.map((p) => {
@@ -199,58 +210,107 @@ async function completerProduits(produits) {
   return enrichirProduits(produits, categories, releves);
 }
 
-export async function getProducts({ category_id } = {}) {
-  const produits = liste(await request('GET', '/products', { query: { category_id } }));
+export async function getProducts({ category_id, q } = {}) {
+  const produits = liste(await request('GET', '/products', { query: { category_id, q } }));
   return completerProduits(produits);
 }
 
 export async function comparePrices(productId) {
   const donnees = await request('GET', `/prices/compare/${encodeURIComponent(productId)}`);
   const observations = await completerReleves(donnees?.observations);
-  const plusBas = donnees?.lowest_observation ?? observations[0] ?? null;
-  if (aDesAgregats(donnees?.product)) return { ...donnees, observations, lowest_observation: plusBas };
-  // Le backend renvoie la table `products` brute : on complète le produit comme au catalogue.
+  const produit = { ...(donnees?.product ?? {}) };
+  // Le backend réel renvoie { id, name, unit } : la catégorie se lit dans /products.
+  if (produit.category_id === undefined) {
+    const connu = liste(await request('GET', '/products')).find((p) => p.id === produit.id);
+    if (connu) Object.assign(produit, { category_id: connu.category_id, unit: produit.unit ?? connu.unit });
+  }
+  if (aDesAgregats(produit)) {
+    return { ...donnees, product: produit, observations, lowest_observation: donnees?.lowest_observation ?? observations[0] ?? null };
+  }
   const categories = await getCategories();
-  const [produit] = enrichirProduits([donnees.product], categories, observations);
-  return { ...donnees, product: produit, observations, lowest_observation: plusBas };
+  const [complete] = enrichirProduits([produit], categories, observations);
+  return {
+    ...donnees,
+    product: complete,
+    observations,
+    lowest_observation: donnees?.lowest_observation ?? observations[0] ?? null,
+  };
 }
 
+/** Recherche insensible aux accents et à la casse (même règle que le backend). */
+const normaliser = (s) =>
+  String(s ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .trim();
+
+/**
+ * Recherche : `/products?q=&category_id=` (le backend filtre sur le nom), puis agrégats.
+ * La réponse est une liste de produits, comme le catalogue.
+ */
 export async function searchPrices({ q, category_id } = {}) {
-  try {
-    return await completerProduits(liste(await request('GET', '/prices/search', { query: { q, category_id } })));
-  } catch (err) {
-    // Route absente du backend (déploiement plus ancien) : on filtre le catalogue côté client.
-    if (err?.status !== 404) throw err;
-    const terme = normaliserRecherche(q);
-    const produits = await getProducts({ category_id });
-    return produits.filter((p) => normaliserRecherche(p.name).includes(terme));
-  }
+  const terme = String(q ?? '').trim();
+  if (!terme) throw new ApiError(422, 'Saisissez au moins un caractère.');
+  const produits = liste(await request('GET', '/products', { query: { q: terme, category_id } }));
+  const cherche = normaliser(terme);
+  // Ceinture et bretelles : si un backend ignore `q`, on filtre ici (accents et casse ignorés).
+  return completerProduits(produits.filter((p) => normaliser(p.name).includes(cherche)));
 }
 
 /**
- * Connexion. Le contrat envoie du JSON ; si le backend n'accepte que le formulaire OAuth2
- * (`OAuth2PasswordRequestForm` de FastAPI répond 422/415 sur du JSON), on rejoue le même
- * identifiant en `x-www-form-urlencoded`. Le message d'origine est conservé si les deux échouent.
+ * Connexion. Le backend réel attend `{ username_or_email, password }` ; le démonstrateur `{ username }`.
+ * On envoie les deux clés (Pydantic ignore les champs inconnus). Si le backend n'accepte que le
+ * formulaire OAuth2 (422/415 sur du JSON), on rejoue en `x-www-form-urlencoded`. Un 401 n'est jamais rejoué.
  */
 export async function login({ username, password }) {
+  const corps = { username_or_email: username, username, password };
   try {
-    return normaliserSession(await request('POST', '/auth/login', { body: { username, password } }));
+    return normaliserSession(await request('POST', '/auth/login', { body: corps }), username);
   } catch (err) {
     if (err?.status !== 415 && err?.status !== 422) throw err;
     try {
-      return normaliserSession(await request('POST', '/auth/login', { body: new URLSearchParams({ username, password }) }));
+      return normaliserSession(
+        await request('POST', '/auth/login', { body: new URLSearchParams(corps) }),
+        username,
+      );
     } catch {
       throw err;
     }
   }
 }
-export const submitPrice = (formData) => request('POST', '/prices', { body: formData });
+
+/**
+ * Contribution : le backend réel attend du JSON
+ * `{ product_id, market_id, price, observed_at, source_note }` (pas de multipart, pas de photo).
+ * Un `FormData` est converti et sa pièce jointe éventuelle est ignorée.
+ */
+export function submitPrice(champs) {
+  if (champs instanceof FormData) {
+    const objet = {};
+    for (const [cle, valeur] of champs.entries()) {
+      if (typeof valeur === 'string' && cle !== 'photo') objet[cle] = valeur;
+    }
+    return request('POST', '/prices', {
+      body: {
+        ...objet,
+        product_id: nombre(objet.product_id),
+        market_id: nombre(objet.market_id),
+        price: nombre(objet.price),
+      },
+    });
+  }
+  return request('POST', '/prices', { body: champs });
+}
+
 export const getMyPrices = async () => completerReleves(await request('GET', '/me/prices'));
 
 export async function getPendingPrices() {
   const releves = await completerReleves(await request('GET', '/admin/prices/pending'));
   return releves.map((r) => ({ ...r, alerts: normaliserAlertes(r.alerts) }));
 }
+
 export const approvePrice = (id) => request('POST', `/admin/prices/${encodeURIComponent(id)}/approve`);
 export const rejectPrice = (id, reason) =>
   request('POST', `/admin/prices/${encodeURIComponent(id)}/reject`, { body: { reason } });

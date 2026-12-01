@@ -1,41 +1,42 @@
-# Contrat d'API : décisions prises et points à confirmer
+# Points à confirmer avec le backend
 
-Le contrat complet consommé par le frontend est dans [`API.md`](API.md). Le frontend ne contient
-plus aucune donnée fictive : il appelle `src/api/http.js`, qui suit ce contrat. Les points ci-dessous
-sont les seuls qui restent à arbitrer avec M1 / le backend.
+Le contrat complet consommé par le frontend est dans [`API.md`](API.md), aligné sur
+**`sunuprix/sunuprix-backend-ci`**. Le frontend a été vérifié en lançant réellement ce backend
+(FastAPI + SQLite) et en le branchant au front (proxy Vite) : catalogue, comparaison, recherche,
+connexion, contribution et modération fonctionnent.
 
-## Décidé côté frontend (aucune action backend requise)
+## Écarts constatés côté backend (rien à faire côté frontend)
 
-1. **Agrégats du catalogue** : `GET /api/products` peut renvoyer la table brute
-   `{ id, name, category_id, unit, active }`. Le frontend calcule `category_name`,
-   `markets_count`, `approved_count` et `lowest_observation` à partir de `/categories` et `/prices`.
-   Si le backend les fournit un jour, ils sont utilisés tels quels (aucun appel supplémentaire).
-2. **Recherche** : `GET /api/prices/search?q=` est utilisé en priorité et doit renvoyer des
-   **produits**. S'il répond `404`, le frontend filtre `/products` localement : la page reste
-   fonctionnelle même si la route n'est pas encore déployée.
-3. **Localisation** : `latitude` / `longitude` restent **facultatives** sur `markets`. Présentes →
-   tri par distance ; absentes → filtre par `area` seulement, option distance désactivée.
-4. **Photos** : `photo_url` accepté en URL `http(s)`, chemin relatif ou `data:image/`. Une URL signée
-   expirée donne simplement un lien mort, pas une erreur de page.
-5. **Erreurs** : le frontend lit `detail` (chaîne ou tableau FastAPI) et retombe sur un message par
-   code HTTP. `401` sur une route protégée vide la session et renvoie vers `#/connexion?retour=…`.
+1. **Pas de photos** : aucune colonne `photo_url`, aucun upload. Le champ « photo de preuve » a été
+   retiré du formulaire de contribution (il aurait été silencieusement perdu) et les vues n'affichent
+   plus de lien photo. Si la photo revient au cahier, il faut : la colonne, le stockage et le champ
+   `photo_url` dans `_record_out`.
+2. **La connexion ne renvoie pas d'objet `user`** : seulement `access_token`. Le frontend lit `role`
+   dans le JWT et affiche l'identifiant saisi. Une route `GET /api/me` (`UserOut`) simplifierait
+   l'affichage et permettrait d'afficher le vrai `username` même si l'on se connecte par email.
+3. **Motif de refus invisible pour le contributeur** : `price_reviews.reason` est enregistré mais
+   `/api/me/prices` ne l'expose pas. « Mes contributions » affiche donc le statut `REJECTED` sans le
+   motif. Ajouter `reason` (dernier avis) à `_record_out` pour les relevés de l'utilisateur.
+4. **Aucune alerte dans la file admin** : `_record_out` ne renvoie pas de champ `alerts` ;
+   `anomaly_flag` n'existe qu'au moment de la soumission. La modération affiche donc « aucune alerte
+   automatique ». Utile : calculer et renvoyer `alerts: string[]` sur `/api/admin/prices/pending`.
+5. **`/api/prices/search`** renvoie `{ query, results: [{ product, observations, lowest_observation }] }`,
+   pas des produits. Le frontend utilise `/api/products?q=&category_id=` (qui accepte aussi `q`),
+   plus simple et cohérent avec le catalogue. La route reste disponible si quelqu'un s'en sert.
+6. **`/api/products` n'a pas d'agrégats** (`category_name`, `markets_count`, `approved_count`,
+   `lowest_observation`) : le frontend les calcule avec `/categories` et `/prices`. Les fournir côté
+   backend supprimerait deux appels par page catalogue/recherche.
 
-## À confirmer avec le backend
+## À confirmer
 
-1. **`POST /api/auth/login`** : le frontend envoie du JSON `{ username, password }`, puis rejoue la
-   même connexion en `application/x-www-form-urlencoded` si le backend répond `415`/`422` : les deux
-   styles FastAPI fonctionnent. Reste à confirmer : la réponse contient-elle le rôle ? Le frontend
-   l'accepte dans `user` / `utilisateur`, ou le lit dans le JWT (`role`, `roles[0]`, `scope`). Si le
-   jeton n'est pas un JWT lisible et qu'aucun objet `user` n'est renvoyé, il faut exposer
-   `GET /api/me` — sinon le rôle est inconnu et les pages protégées restent fermées.
-2. **Jointures des relevés** : si `/prices`, `/prices/compare`, `/me/prices` et
-   `/admin/prices/pending` ne renvoient pas `product_name`, `unit`, `market_name` et `market_area`,
-   le frontend les complète lui-même depuis `/products` et `/markets` (une paire d'appels
-   supplémentaire, seulement si nécessaire). `contributor_username`, lui, ne peut pas être déduit :
-   sans lui, la modération affiche « proposé par inconnu ».
-3. **`alerts` de la file admin** : le frontend affiche `alerts: string[]` tel quel. Confirmez les
-   règles (le serveur de démonstration utilise un écart > 30 % avec la moyenne du produit).
-4. **Doublons** : `409` sur `POST /api/prices` pour un même produit / marché / prix / jour / auteur.
-   Confirmez la clé exacte pour que le message affiché soit juste.
-5. **Taille de photo** : 5 Mo et JPEG/PNG/WebP côté frontend (`413` attendu au-delà).
-6. **Modération** : `409` si le relevé a déjà été modéré, `422` si le motif de refus est vide.
+1. **`contributor_username`** : présent sur `/api/admin/prices/pending`, absent d'ailleurs. Utile aussi
+   sur `/api/prices` (affichage « proposé par ») et sur `/api/me/prices`.
+2. **Pagination** : `/api/prices` accepte `limit`/`offset` (100 par défaut, 500 max). Le frontend ne
+   pagine pas encore : au-delà de 500 relevés approuvés, les compteurs du catalogue seraient partiels.
+3. **`reliability`** : le frontend n'affiche pas `FRESH` / `RECENT` / `STALE` tel quel ; il calcule la
+   fraîcheur depuis `observed_at` avec vos mêmes seuils (`STALE_AFTER_DAYS`). Confirmez les libellés
+   français attendus si vous voulez les afficher.
+4. **Coordonnées des marchés** : `latitude`/`longitude` sont nullable. Renseignées, le tri par distance
+   et « Autour de moi » s'activent ; sinon le frontend se rabat sur le filtre par `area`.
+5. **Inscription** : `POST /api/auth/register` existe (toujours `CONTRIBUTOR`). Le frontend n'a pas
+   encore d'écran d'inscription — à ajouter si le parcours « créer son compte » est retenu.

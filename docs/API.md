@@ -1,138 +1,123 @@
 # Contrat d'API consommé par le frontend
 
-Toutes les requêtes passent par **`/api`** (même origine : proxy Vite en dev, nginx en production).
-Le frontend n'appelle **que** les routes ci-dessous : tout le reste est du ressort du backend.
+Référence : **`sunuprix/sunuprix-backend-ci`** (`src/main.py`, `src/schemas.py`, branche `main`), vérifié en
+lançant réellement le backend FastAPI (SQLite) puis le frontend branché dessus (proxy Vite).
 
+- Toutes les requêtes passent par **`/api`** (même origine : proxy Vite en dev, nginx en production).
 - Client unique : [`src/api/http.js`](../src/api/http.js). Aucune donnée en dur dans l'application.
 - Erreurs : `{ "detail": "message" }` (FastAPI) ou `{ "detail": [{ "msg", "loc" }] }` pour la validation.
-- Authentification : en-tête `Authorization: Bearer <jeton>` sur les routes protégées.
-- Dates : ISO 8601 avec fuseau (`2026-11-30T18:26:00Z`), affichées en `Africa/Dakar`.
-- Prix : entiers en **FCFA**.
+- Authentification : en-tête `Authorization: Bearer <JWT>` sur les routes protégées.
+- Le JWT est un HS256 signé côté backend ; il contient `sub` (id utilisateur), `role`, `iat`, `exp`.
+- Dates : ISO 8601 avec fuseau, affichées en `Africa/Dakar`. Prix : entiers en **FCFA**.
+- **Le backend ne gère pas de photo** : pas d'upload, pas de colonne `photo_url`.
 
-## Routes
+## Routes utilisées
 
-| Méthode | Route | Auth | Rôle | Usage frontend |
-| --- | --- | --- | --- | --- |
-| GET | `/api/categories` | — | — | Catalogue (chips), catégories, recherche |
-| GET | `/api/markets` | — | — | Contribution (sélecteur), marchés, comparaison |
-| GET | `/api/products?category_id=` | — | — | Catalogue, catégories, contribution |
-| GET | `/api/prices?product_id=&market_id=` | — | — | Accueil, marchés, agrégats |
-| GET | `/api/prices/compare/{product_id}` | — | — | Page comparaison |
-| GET | `/api/prices/search?q=&category_id=` | — | — | Page recherche |
-| POST | `/api/auth/login` | — | — | Connexion |
-| POST | `/api/prices` | oui | `CONTRIBUTOR` | Proposer un relevé |
-| GET | `/api/me/prices` | oui | `CONTRIBUTOR` | Mes contributions |
-| GET | `/api/admin/prices/pending` | oui | `ADMIN` | File de modération |
-| POST | `/api/admin/prices/{id}/approve` | oui | `ADMIN` | Modération |
-| POST | `/api/admin/prices/{id}/reject` | oui | `ADMIN` | Modération |
+| Méthode | Route | Auth | Usage frontend |
+| --- | --- | --- | --- |
+| GET | `/api/categories` | — | Catalogue (chips), catégories, recherche |
+| GET | `/api/markets` | — | Contribution (sélecteur), marchés, comparaison |
+| GET | `/api/products?category_id=&q=` | — | Catalogue, catégories, recherche, contribution |
+| GET | `/api/prices?product_id=&market_id=&limit=&offset=` | — | Accueil, marchés, agrégats |
+| GET | `/api/prices/compare/{product_id}` | — | Page comparaison |
+| POST | `/api/auth/login` | — | Connexion |
+| POST | `/api/prices` | oui (contributor) | Proposer un relevé |
+| GET | `/api/me/prices` | oui (contributor) | Mes contributions |
+| GET | `/api/admin/prices/pending` | oui (admin) | File de modération |
+| POST | `/api/admin/prices/{id}/approve` | oui (admin) | Modération |
+| POST | `/api/admin/prices/{id}/reject` | oui (admin) | Modération |
 
-### GET /api/categories
+Non utilisées par le frontend (présentes côté backend) : `/health`, `POST /api/auth/register`,
+`GET /api/prices/search`, et les routes d'administration des référentiels
+(`/api/admin/categories|products|markets`).
 
-```json
-[{ "id": 1, "name": "Céréales" }]
-```
-
-### GET /api/markets
+### POST /api/auth/login
 
 ```json
-[{ "id": 1, "name": "Marché Sandaga", "area": "Dakar Plateau", "active": true,
-   "latitude": 14.6708, "longitude": -17.4381 }]
+{ "username_or_email": "chef", "password": "…" }
 ```
 
-`latitude` / `longitude` sont **facultatives**. Sans elles, le bouton « Autour de moi » et le tri par
-distance sont désactivés avec une explication ; l'interface se rabat sur le filtre par `area`.
+→ `200`
 
-### GET /api/products?category_id=
+```json
+{ "access_token": "<JWT HS256>", "token_type": "bearer", "expires_in": 28800 }
+```
 
-La table du cahier §12, sans agrégats :
+- `401` si les identifiants sont faux.
+- **La réponse ne contient pas d'objet `user`** : le rôle est lu dans le JWT (`role`), le nom affiché est
+  l'identifiant saisi. Le frontend envoie aussi `username` (démonstrateur) et rejoue la requête en
+  `x-www-form-urlencoded` si le backend répond `415`/`422` (style `OAuth2PasswordRequestForm`).
+
+### GET /api/products
 
 ```json
 [{ "id": 1, "name": "Riz brisé parfumé", "category_id": 1, "unit": "kg", "active": true }]
 ```
 
-Le frontend complète chaque produit avec `category_name`, `markets_count`, `approved_count` et
-`lowest_observation` à partir de `/categories` et `/prices` (voir « Agrégats » ci-dessous).
+`q` filtre sur le nom (insensible à la casse côté SQL ; le frontend filtre aussi accents/casse).
+Le frontend ajoute `category_name`, `markets_count`, `approved_count` et `lowest_observation`
+(voir « Agrégats »).
 
-### GET /api/prices?product_id=&market_id=
+### GET /api/prices
 
-Relevés **APPROVED uniquement** (les deux filtres sont facultatifs), avec les jointures nécessaires
-à l'affichage :
+Relevés **APPROVED uniquement** (100 par défaut, `limit` ≤ 500) :
 
 ```json
 [{
-  "id": 4, "product_id": 1, "product_name": "Riz brisé parfumé", "unit": "kg",
-  "market_id": 4, "market_name": "Marché Thiaroye", "market_area": "Pikine",
-  "price": 575, "observed_at": "2026-10-22T17:26:00.000Z",
-  "source_note": "Observation directe", "photo_url": null,
-  "status": "APPROVED", "reason": null,
-  "contributor_username": "contributeur.demo", "created_at": "2026-10-22T18:26:00.000Z",
-  "reliability_labels": ["CORROBORE"]
+  "id": 4, "product_id": 1, "market_id": 4, "contributor_id": 2,
+  "product": "Riz brisé parfumé", "market": "Marché Thiaroye",
+  "area": "Pikine", "zone": "Pikine", "unit": "kg", "price": 575,
+  "observed_at": "2026-11-30T10:00:00Z", "source_note": "Observation directe",
+  "status": "APPROVED", "created_at": "2026-11-30T11:00:00Z",
+  "reliability": "FRESH", "age_days": 1
 }]
 ```
 
-`reliability_labels` : `CORROBORE` (au moins un autre relevé approuvé du produit à ±10 %) et
-`PHOTO`. Un libellé inconnu est affiché tel quel ; un tableau vide est accepté.
-
-`photo_url` : URL publique, relative ou signée, ou `null`. Le frontend n'accepte que `http(s)://`,
-un chemin commençant par `/`, ou une image `data:`.
+- Noms joints dans `product` / `market` (chaînes), zone dans `area` / `zone`.
+- `reliability` : `FRESH` (≤ 7 j), `RECENT` (≤ `STALE_AFTER_DAYS`, 30 j), `STALE`.
+- Le frontend normalise tout en `product_name` / `market_name` / `market_area` et calcule la fraîcheur
+  depuis `observed_at`.
 
 ### GET /api/prices/compare/{product_id}
 
 ```json
-{ "product": { "id": 1, "name": "…", "category_id": 1, "unit": "kg" },
-  "observations": [ "…relevés APPROVED triés par prix croissant…" ],
-  "lowest_observation": "…premier des observations, ou null…" }
+{ "product": { "id": 1, "name": "…", "unit": "kg" },
+  "observations": ["…relevés APPROVED triés par prix croissant…"],
+  "lowest_observation": "…premier des observations, ou null…",
+  "notice": "Prix observés et datés; ils ne garantissent pas le prix actuel." }
 ```
 
-`404` si le produit est inconnu. Le frontend complète `product` comme au catalogue.
+`404` si le produit est inconnu ou inactif. `product` ne contient **pas** `category_id` : le frontend le
+récupère dans `/products` pour afficher la catégorie et compléter les compteurs.
 
-### GET /api/prices/search?q=&category_id=
+### POST /api/prices — contribution
 
-Renvoie des **produits** (même forme que `/api/products`, agrégats facultatifs).
-`422` si `q` est vide. Route **facultative** : si elle répond `404`, le frontend filtre `/products`
-localement (accents et casse ignorés), sans dégrader la page recherche.
-
-### POST /api/auth/login
-
-Corps JSON `{ "username", "password" }`.
+`Content-Type: application/json`
 
 ```json
-{ "access_token": "…", "token_type": "bearer",
-  "user": { "id": 1, "username": "…", "role": "CONTRIBUTOR" } }
+{ "product_id": 3, "market_id": 3, "price": 410,
+  "observed_at": "2026-11-30T18:26:00Z", "source_note": "Affichage sur l'étal" }
 ```
 
-`role` ∈ `CONTRIBUTOR` | `ADMIN`. `401` si les identifiants sont faux.
-
-Le frontend envoie d'abord ce corps JSON. Si le backend refuse (`422`/`415`), il **rejoue la même
-connexion en `application/x-www-form-urlencoded`** (`username`/`password`), ce qui couvre
-`OAuth2PasswordRequestForm` de FastAPI : un compte réel fonctionne donc quel que soit le style choisi
-par le backend. Un `401` n'est jamais rejoué. Le frontend exige `user.role` : si le backend renvoie
-seulement le jeton, il faut ajouter `GET /api/me` (voir `QUESTIONS_API.md`).
-Il n'y a **aucune inscription** dans le frontend : les comptes sont créés côté backend.
-
-### POST /api/prices
-
-`multipart/form-data` : `product_id`, `market_id`, `price`, `observed_at` (ISO 8601),
-`source_note`, `photo` (facultatif).
-
-`201` → `{ "id": 12, "status": "PENDING", "message": "…" }`. `409` si doublon, `422` si invalide
-(prix ≤ 0, date future ou illisible, produit/marché inconnu), `413` si la photo est trop lourde.
+`201` → `{ "id": 12, "status": "PENDING", "message": "…", "anomaly_flag": false }`.
+`409` si doublon (même produit / marché / contributeur / prix / jour), `422` si prix ≤ 0, date future,
+produit ou marché inconnu ou inactif. **Aucun multipart, aucune photo.**
 
 ### GET /api/me/prices — GET /api/admin/prices/pending
 
-Liste de relevés (même forme que `/api/prices`, tous statuts confondus : `PENDING`, `APPROVED`,
-`REJECTED` avec `reason`). La file admin ajoute `alerts: string[]` (écart inhabituel, etc.).
-`401` sans jeton, `403` si le rôle ne correspond pas.
+Même forme que `/api/prices`, tous statuts confondus (`PENDING`, `APPROVED`, `REJECTED`).
+La file admin ajoute `contributor_username`. `401` sans jeton, `403` si le rôle ne correspond pas.
+Le motif de refus n'est pas exposé par ces routes (voir `QUESTIONS_API.md`).
 
 ### POST /api/admin/prices/{id}/approve — POST /api/admin/prices/{id}/reject
 
-`approve` sans corps. `reject` avec `{ "reason": "…" }` (obligatoire, `422` sinon).
-`200` → `{ "id", "status", "reason" }` ; `404` si inconnu ; `409` si le relevé est déjà modéré.
+`approve` sans corps. `reject` avec `{ "reason": "…" }` (2 à 2000 caractères, `422` sinon).
+`200` → `{ "id", "status", "message" }` ; `404` si inconnu ; `409` si le relevé n'est plus `PENDING`.
 
 ## Agrégats calculés par le frontend
 
-Le backend ne fournit pas les compteurs du catalogue ; `src/api/http.js` les dérive de
-`/api/categories` et `/api/prices` **uniquement si l'API ne les renvoie pas déjà** :
+Le backend ne fournit pas les compteurs du catalogue ; `src/api/http.js` les dérive de `/categories`
+et `/prices` **uniquement si l'API ne les renvoie pas déjà** :
 
 | Champ | Calcul |
 | --- | --- |
@@ -141,28 +126,15 @@ Le backend ne fournit pas les compteurs du catalogue ; `src/api/http.js` les dé
 | `approved_count` | nombre de relevés APPROVED du produit |
 | `lowest_observation` | relevé APPROVED au prix minimal → `{ price, observed_at, market_name }`, sinon `null` |
 
-Dès qu'un produit expose ces quatre champs, rien n'est recalculé : le backend peut donc les fournir
-plus tard (meilleure performance) sans modifier le frontend.
+Dès qu'un produit expose ces quatre champs, rien n'est recalculé.
 
 ## Tolérances acceptées par le client
 
-Le front s'adapte sans modification côté backend à ces variantes (utile si M1 livre un contrat
-légèrement différent) :
-
-| Variante backend | Ce que fait le front |
-| --- | --- |
-| Tableau direct **ou** objet enveloppé `{ items }`, `{ data }`, `{ results }`, `{ resultats }` | déballé automatiquement |
-| Relevé sans jointures (`product_name`, `unit`, `market_name`, `market_area` absents) | complétés depuis `/products` et `/markets`, **une seule paire d'appels** et seulement si nécessaire |
-| `price` en chaîne (`"575"`) | converti en nombre |
-| `status` absent | considéré `APPROVED` |
-| `access_token` **ou** `token` / `jwt` | même chose |
-| `user` **ou** `utilisateur` absent | infos lues dans le JWT (`sub`, `username`, `role`, `roles[0]`, `scope`) |
-| Rôle `admin`, `administrateur`, `ADMINISTRATOR`… | normalisé en `ADMIN` ; tout autre rôle en `CONTRIBUTOR` |
-| `alerts` en objets `{ message }` | affichés comme texte |
-| `/prices/search` absente (404) | repli local sur `/products` |
-
-Seule exigence ferme : la réponse de connexion doit contenir un jeton exploitable (JWT lisible) ou un
-objet `user`, sinon le rôle est inconnu et les pages protégées restent fermées.
+En plus du contrat ci-dessus, le client accepte (utile pour les autres branches du backend et le
+démonstrateur) : tableaux enveloppés `{ items | data | results }`, `token`/`jwt` au lieu de
+`access_token`, `user`/`utilisateur` fourni en plus du jeton, rôle en minuscules
+(`admin`, `administrateur`, `contributor`…), relevés sans jointures (noms complétés par le client),
+`price` en chaîne, `status` absent (traité comme `APPROVED`), `alerts` en objets `{ message }`.
 
 ## Vérification locale sans backend
 
@@ -172,4 +144,4 @@ npm run dev        # Vite relaie /api vers http://localhost:8000
 ```
 
 `tools/serveur-simule.js` implémente ce contrat ; les tests l'utilisent derrière un faux `fetch`,
-ce qui exerce réellement `src/api/http.js` (méthode, chemin, jeton, multipart, codes d'erreur).
+ce qui exerce réellement `src/api/http.js` (méthode, chemin, jeton, JSON, codes d'erreur).

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { formatFCFA, escapeHtml, urlSure } from '../src/utils/format.js';
 import { ageEnJours, estAncien, libelleFraicheur, SEUIL_ANCIEN_JOURS } from '../src/utils/fraicheur.js';
-import { validerContribution, PHOTO_TAILLE_MAX } from '../src/utils/validation.js';
+import { validerContribution } from '../src/utils/validation.js';
 
 const espaces = (s) => s.replace(/\s/g, ' ');
 
@@ -84,10 +84,7 @@ describe('validerContribution', () => {
     expect(Object.keys(e).sort()).toEqual(['market_id', 'product_id', 'source_note']);
   });
 
-  it('contrôle le type et la taille de la photo', () => {
-    const photo = (type, size) => ({ type, size });
-    expect(validerContribution({ ...valide, photo: photo('image/jpeg', 1000) }, maintenant)).toEqual({});
-    expect(validerContribution({ ...valide, photo: photo('application/pdf', 1000) }, maintenant).photo).toMatch(/Formats/);
-    expect(validerContribution({ ...valide, photo: photo('image/png', PHOTO_TAILLE_MAX + 1) }, maintenant).photo).toMatch(/5 Mo/);
+  it('ignore une éventuelle photo : le backend n’en accepte pas', () => {
+    expect(validerContribution({ ...valide, photo: { type: 'application/pdf', size: 9_000_000 } }, maintenant)).toEqual({});
   });
 });
