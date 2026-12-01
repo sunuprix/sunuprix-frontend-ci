@@ -22,13 +22,17 @@ sont les seuls qui restent à arbitrer avec M1 / le backend.
 
 ## À confirmer avec le backend
 
-1. **`POST /api/auth/login`** : corps JSON `{ username, password }` et réponse contenant
-   `user.role`. Si FastAPI impose `OAuth2PasswordRequestForm`
-   (`application/x-www-form-urlencoded`) et ne renvoie pas le rôle, il faut soit accepter le JSON,
-   soit exposer `GET /api/me` — le frontend en a besoin pour les menus et les gardes de route.
-2. **Jointures des relevés** : `/prices`, `/prices/compare`, `/me/prices` et
-   `/admin/prices/pending` doivent fournir `product_name`, `unit`, `market_name`, `market_area` et
-   `contributor_username`. Sinon, dites-le : le frontend devra joindre les tables lui-même.
+1. **`POST /api/auth/login`** : le frontend envoie du JSON `{ username, password }`, puis rejoue la
+   même connexion en `application/x-www-form-urlencoded` si le backend répond `415`/`422` : les deux
+   styles FastAPI fonctionnent. Reste à confirmer : la réponse contient-elle le rôle ? Le frontend
+   l'accepte dans `user` / `utilisateur`, ou le lit dans le JWT (`role`, `roles[0]`, `scope`). Si le
+   jeton n'est pas un JWT lisible et qu'aucun objet `user` n'est renvoyé, il faut exposer
+   `GET /api/me` — sinon le rôle est inconnu et les pages protégées restent fermées.
+2. **Jointures des relevés** : si `/prices`, `/prices/compare`, `/me/prices` et
+   `/admin/prices/pending` ne renvoient pas `product_name`, `unit`, `market_name` et `market_area`,
+   le frontend les complète lui-même depuis `/products` et `/markets` (une paire d'appels
+   supplémentaire, seulement si nécessaire). `contributor_username`, lui, ne peut pas être déduit :
+   sans lui, la modération affiche « proposé par inconnu ».
 3. **`alerts` de la file admin** : le frontend affiche `alerts: string[]` tel quel. Confirmez les
    règles (le serveur de démonstration utilise un écart > 30 % avec la moyenne du produit).
 4. **Doublons** : `409` sur `POST /api/prices` pour un même produit / marché / prix / jour / auteur.

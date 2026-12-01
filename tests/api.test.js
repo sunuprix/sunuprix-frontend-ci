@@ -84,6 +84,70 @@ describe('connexion', () => {
   });
 });
 
+/** Faux fetch qui ne sert que les routes déclarées (404 sinon) : simule un autre contrat. */
+const repondre = (routes) => {
+  globalThis.fetch = async (url) => {
+    const chemin = new URL(String(url), 'http://localhost').pathname;
+    const corps = routes[chemin];
+    if (corps === undefined) {
+      return new Response(JSON.stringify({ detail: 'absent' }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(JSON.stringify(corps), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+};
+
+describe('tolérance au contrat réel du backend', () => {
+  it('complète les relevés bruts qui n’ont pas de jointures', async () => {
+    repondre({
+      '/api/prices': [{ id: 1, product_id: 1, market_id: 4, price: '575', observed_at: '2026-11-30T10:00:00Z' }],
+      '/api/products': [{ id: 1, name: 'Riz brisé parfumé', unit: 'kg' }],
+      '/api/markets': [{ id: 4, name: 'Marché Thiaroye', area: 'Pikine' }],
+    });
+
+    const [releve] = await http.getPrices();
+    expect(releve).toMatchObject({
+      product_name: 'Riz brisé parfumé',
+      unit: 'kg',
+      market_name: 'Marché Thiaroye',
+      market_area: 'Pikine',
+      price: 575,
+      status: 'APPROVED',
+    });
+  });
+
+  it('déballe une réponse enveloppée { items }', async () => {
+    repondre({ '/api/categories': { items: [{ id: 1, name: 'Céréales' }] }, '/api/markets': { results: [] } });
+    expect(await http.getCategories()).toEqual([{ id: 1, name: 'Céréales' }]);
+    expect(await http.getMarkets()).toEqual([]);
+  });
+
+  it('lit le rôle en minuscules et accepte `token` au lieu de `access_token`', async () => {
+    repondre({ '/api/auth/login': { token: 'abc', user: { id: 2, username: 'jordie', role: 'administrateur' } } });
+    const r = await http.login({ username: 'jordie', password: 'secret' });
+    expect(r.access_token).toBe('abc');
+    expect(r.user).toMatchObject({ username: 'jordie', role: 'ADMIN' });
+  });
+
+  it('déduit l’utilisateur du JWT quand le backend ne renvoie que le jeton', async () => {
+    const charge = btoa(JSON.stringify({ sub: 'contributeur.demo', role: 'contributor' })).replace(/=+$/, '');
+    const jeton = `entete.${charge}.signature`;
+    repondre({ '/api/auth/login': { access_token: jeton } });
+
+    const r = await http.login({ username: 'contributeur.demo', password: 'secret' });
+    expect(r.user).toMatchObject({ username: 'contributeur.demo', role: 'CONTRIBUTOR' });
+  });
+
+  it('normalise les alertes objets de la file de modération', async () => {
+    repondre({
+      '/api/admin/prices/pending': [
+        { id: 9, product_id: 1, market_id: 4, price: 900, status: 'PENDING', product_name: 'A', unit: 'kg', market_name: 'B', market_area: 'C', alerts: ['écart', { message: 'photo absente' }] },
+      ],
+    });
+    const [releve] = await http.getPendingPrices();
+    expect(releve.alerts).toEqual(['écart', 'photo absente']);
+  });
+});
+
 describe('agrégats du catalogue calculés côté client (F1)', () => {
   it('complète la table products brute avec catégorie, compteurs et plus bas relevé', async () => {
     const produits = await http.getProducts();

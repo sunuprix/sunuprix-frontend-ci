@@ -144,6 +144,26 @@ Le backend ne fournit pas les compteurs du catalogue ; `src/api/http.js` les dé
 Dès qu'un produit expose ces quatre champs, rien n'est recalculé : le backend peut donc les fournir
 plus tard (meilleure performance) sans modifier le frontend.
 
+## Tolérances acceptées par le client
+
+Le front s'adapte sans modification côté backend à ces variantes (utile si M1 livre un contrat
+légèrement différent) :
+
+| Variante backend | Ce que fait le front |
+| --- | --- |
+| Tableau direct **ou** objet enveloppé `{ items }`, `{ data }`, `{ results }`, `{ resultats }` | déballé automatiquement |
+| Relevé sans jointures (`product_name`, `unit`, `market_name`, `market_area` absents) | complétés depuis `/products` et `/markets`, **une seule paire d'appels** et seulement si nécessaire |
+| `price` en chaîne (`"575"`) | converti en nombre |
+| `status` absent | considéré `APPROVED` |
+| `access_token` **ou** `token` / `jwt` | même chose |
+| `user` **ou** `utilisateur` absent | infos lues dans le JWT (`sub`, `username`, `role`, `roles[0]`, `scope`) |
+| Rôle `admin`, `administrateur`, `ADMINISTRATOR`… | normalisé en `ADMIN` ; tout autre rôle en `CONTRIBUTOR` |
+| `alerts` en objets `{ message }` | affichés comme texte |
+| `/prices/search` absente (404) | repli local sur `/products` |
+
+Seule exigence ferme : la réponse de connexion doit contenir un jeton exploitable (JWT lisible) ou un
+objet `user`, sinon le rôle est inconnu et les pages protégées restent fermées.
+
 ## Vérification locale sans backend
 
 ```bash

@@ -32,6 +32,56 @@ function messageErreur(data, status) {
   return MESSAGES[status] || 'Le serveur a rencontré un problème. Réessayez plus tard.';
 }
 
+// --- Tolérance au contrat du backend -------------------------------------
+// Le backend peut répondre en tableau direct ou en objet enveloppé, renvoyer des relevés
+// bruts (jointures absentes), un rôle en minuscules ou seulement un jeton.
+
+/** Déballe une liste : tableau direct ou objet `{ items | data | results }`. */
+export function liste(donnees) {
+  if (Array.isArray(donnees)) return donnees;
+  for (const cle of ['items', 'data', 'results', 'resultats']) {
+    if (Array.isArray(donnees?.[cle])) return donnees[cle];
+  }
+  return [];
+}
+
+/** `ADMIN` / `CONTRIBUTOR` quel que soit l'habillage renvoyé par le backend. */
+export function normaliserRole(role) {
+  const valeur = String(role ?? '').trim().toUpperCase();
+  if (!valeur) return null;
+  if (['ADMIN', 'ADMINISTRATEUR', 'ADMINISTRATOR', 'SUPERADMIN', 'SUPER_ADMIN'].includes(valeur)) return 'ADMIN';
+  return 'CONTRIBUTOR';
+}
+
+/** Infos minimales d'un JWT quand le backend ne renvoie pas d'objet `user`. */
+function utilisateurDuJeton(jeton) {
+  try {
+    const charge = JSON.parse(atob(String(jeton).split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+    return {
+      id: charge.sub ?? charge.id ?? charge.user_id ?? null,
+      username: charge.username ?? charge.preferred_username ?? charge.sub ?? charge.email ?? null,
+      role: charge.role ?? charge.roles?.[0] ?? charge.scope ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Réponse de connexion normalisée : `access_token` + `user.role` garantis si le backend les donne. */
+export function normaliserSession(donnees) {
+  const jeton = donnees?.access_token ?? donnees?.accessToken ?? donnees?.token ?? donnees?.jwt ?? null;
+  const brut = donnees?.user ?? donnees?.utilisateur ?? (jeton ? utilisateurDuJeton(jeton) : null);
+  const user = brut
+    ? {
+        ...brut,
+        id: brut.id ?? null,
+        username: brut.username ?? brut.email ?? brut.login ?? '—',
+        role: normaliserRole(brut.role ?? brut.role_name),
+      }
+    : null;
+  return { ...donnees, access_token: jeton, token_type: donnees?.token_type ?? 'bearer', user };
+}
+
 async function request(method, path, { query, body } = {}) {
   const url = new URL(BASE + path, location.origin);
   for (const [k, v] of Object.entries(query || {})) {
@@ -61,10 +111,42 @@ async function request(method, path, { query, body } = {}) {
   return data;
 }
 
-export const getCategories = () => request('GET', '/categories');
-export const getMarkets = () => request('GET', '/markets');
+export const getCategories = async () => liste(await request('GET', '/categories'));
+export const getMarkets = async () => liste(await request('GET', '/markets'));
 
-export const getPrices = ({ product_id, market_id } = {}) => request('GET', '/prices', { query: { product_id, market_id } });
+/**
+ * Complète les relevés bruts : si le backend ne joint pas `product_name`, `market_name`,
+ * `unit` et `market_area`, ils sont déduits de `/products` et `/markets` (une seule paire d'appels).
+ */
+async function completerReleves(releves) {
+  const bruts = liste(releves).map((r) => ({ ...r, price: Number(r.price), status: r.status ?? 'APPROVED' }));
+  const manque = bruts.some((r) => !r.product_name || !r.market_name || r.unit === undefined || r.market_area === undefined);
+  if (!bruts.length || !manque) return bruts;
+
+  const [produits, marches] = await Promise.all([request('GET', '/products'), request('GET', '/markets')]);
+  const parProduit = new Map(liste(produits).map((p) => [p.id, p]));
+  const parMarche = new Map(liste(marches).map((m) => [m.id, m]));
+
+  return bruts.map((r) => {
+    const p = parProduit.get(r.product_id) ?? {};
+    const m = parMarche.get(r.market_id) ?? {};
+    return {
+      ...r,
+      product_name: r.product_name ?? p.name ?? '—',
+      unit: r.unit ?? p.unit ?? '',
+      market_name: r.market_name ?? m.name ?? '—',
+      market_area: r.market_area ?? m.area ?? '',
+    };
+  });
+}
+
+const normaliserAlertes = (alertes) =>
+  liste(alertes)
+    .map((a) => (typeof a === 'string' ? a : a?.message ?? a?.msg ?? a?.label ?? ''))
+    .filter(Boolean);
+
+export const getPrices = async ({ product_id, market_id } = {}) =>
+  completerReleves(await request('GET', '/prices', { query: { product_id, market_id } }));
 
 /** Recherche insensible aux accents et à la casse (repli local si la route n'existe pas). */
 export const normaliserRecherche = (s) =>
@@ -118,22 +200,24 @@ async function completerProduits(produits) {
 }
 
 export async function getProducts({ category_id } = {}) {
-  const produits = await request('GET', '/products', { query: { category_id } });
+  const produits = liste(await request('GET', '/products', { query: { category_id } }));
   return completerProduits(produits);
 }
 
 export async function comparePrices(productId) {
   const donnees = await request('GET', `/prices/compare/${encodeURIComponent(productId)}`);
-  if (aDesAgregats(donnees?.product)) return donnees;
+  const observations = await completerReleves(donnees?.observations);
+  const plusBas = donnees?.lowest_observation ?? observations[0] ?? null;
+  if (aDesAgregats(donnees?.product)) return { ...donnees, observations, lowest_observation: plusBas };
   // Le backend renvoie la table `products` brute : on complète le produit comme au catalogue.
   const categories = await getCategories();
-  const [produit] = enrichirProduits([donnees.product], categories, donnees.observations ?? []);
-  return { ...donnees, product: produit };
+  const [produit] = enrichirProduits([donnees.product], categories, observations);
+  return { ...donnees, product: produit, observations, lowest_observation: plusBas };
 }
 
 export async function searchPrices({ q, category_id } = {}) {
   try {
-    return await completerProduits(await request('GET', '/prices/search', { query: { q, category_id } }));
+    return await completerProduits(liste(await request('GET', '/prices/search', { query: { q, category_id } })));
   } catch (err) {
     // Route absente du backend (déploiement plus ancien) : on filtre le catalogue côté client.
     if (err?.status !== 404) throw err;
@@ -150,19 +234,23 @@ export async function searchPrices({ q, category_id } = {}) {
  */
 export async function login({ username, password }) {
   try {
-    return await request('POST', '/auth/login', { body: { username, password } });
+    return normaliserSession(await request('POST', '/auth/login', { body: { username, password } }));
   } catch (err) {
     if (err?.status !== 415 && err?.status !== 422) throw err;
     try {
-      return await request('POST', '/auth/login', { body: new URLSearchParams({ username, password }) });
+      return normaliserSession(await request('POST', '/auth/login', { body: new URLSearchParams({ username, password }) }));
     } catch {
       throw err;
     }
   }
 }
 export const submitPrice = (formData) => request('POST', '/prices', { body: formData });
-export const getMyPrices = () => request('GET', '/me/prices');
-export const getPendingPrices = () => request('GET', '/admin/prices/pending');
+export const getMyPrices = async () => completerReleves(await request('GET', '/me/prices'));
+
+export async function getPendingPrices() {
+  const releves = await completerReleves(await request('GET', '/admin/prices/pending'));
+  return releves.map((r) => ({ ...r, alerts: normaliserAlertes(r.alerts) }));
+}
 export const approvePrice = (id) => request('POST', `/admin/prices/${encodeURIComponent(id)}/approve`);
 export const rejectPrice = (id, reason) =>
   request('POST', `/admin/prices/${encodeURIComponent(id)}/reject`, { body: { reason } });
