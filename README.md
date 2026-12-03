@@ -113,6 +113,7 @@ src/components/, utils/       états UI, format FCFA, fraîcheur, géolocalisati
 src/styles/                   thème
 tests/                        Vitest + faux fetch branché sur le serveur simulé
 tools/                        serveur-simule.js (contrat) et serveur-demo.js (HTTP, npm run api:demo)
+public/distill.html           page autonome « Distill » (démo lecture par les machines), servie sur /distill.html
 k8s/                          manifests Kubernetes (kustomization, Secret, Postgres, backend, frontend, Job de seed)
 docs/                         API.md, HYPOTHESES.md, QUESTIONS_API.md, CAPTURES.md, DEPLOIEMENT.md + captures/
 ```
