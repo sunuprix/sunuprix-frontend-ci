@@ -68,6 +68,10 @@ function renderNav() {
   });
 }
 
+// Une session ouverte ou fermée depuis une page (connexion, inscription, déconnexion) doit
+// mettre l'en-tête à jour tout de suite, sans attendre la navigation suivante.
+window.addEventListener('sunuprix:session', renderNav);
+
 const contenu = document.getElementById('contenu');
 
 startRouter(routes, {

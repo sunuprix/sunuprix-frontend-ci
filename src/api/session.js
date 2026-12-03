@@ -2,6 +2,16 @@
 // Aucun mot de passe n'est stocké. Le rôle ne sert qu'à l'ergonomie (menus, gardes de route).
 const CLE = 'sunuprix.session';
 
+// L'en-tête (main.js) écoute cet événement : une page qui ouvre ou ferme la session met
+// ainsi la navigation à jour sans rechargement.
+const notifier = () => {
+  try {
+    window.dispatchEvent(new Event('sunuprix:session'));
+  } catch {
+    /* environnement sans DOM */
+  }
+};
+
 export function getSession() {
   try {
     return JSON.parse(sessionStorage.getItem(CLE)) || null;
@@ -16,6 +26,7 @@ export function setSession({ token, user }) {
   } catch {
     /* stockage indisponible (navigation privée stricte) : session non conservée */
   }
+  notifier();
 }
 
 export function clearSession() {
@@ -24,6 +35,7 @@ export function clearSession() {
   } catch {
     /* rien à faire */
   }
+  notifier();
 }
 
 export const getToken = () => getSession()?.token ?? null;

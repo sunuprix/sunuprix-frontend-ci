@@ -43,9 +43,31 @@ npm run build    # dist/
 ## Image Docker
 ```bash
 docker build -t sunuprix-frontend .
-docker run -p 8080:80 -e BACKEND_URL=http://backend:8000 sunuprix-frontend
+
+# Le conteneur doit joindre le backend : les deux sur le même réseau Docker.
+docker network create sunuprix 2>/dev/null || true
+docker run -d --name backend --network sunuprix -p 8000:8000 <image-du-backend>
+docker run --rm -p 8080:80 --network sunuprix -e BACKEND_URL=http://backend:8000 sunuprix-frontend
 ```
-nginx sert `dist/`, répond `ok` sur `/healthz` (sondes Kubernetes) et relaie `/api/` vers `BACKEND_URL`.
+nginx sert `dist/`, répond `ok` sur `/healthz` (sondes Kubernetes) et relaie `/api/` vers `BACKEND_URL`
+(sans slash final). Si le backend tourne sur la machine hôte plutôt que dans un conteneur :
+`-e BACKEND_URL=http://host.docker.internal:8000` (Docker Desktop ; sur Linux, ajouter
+`--add-host=host.docker.internal:host-gateway`). Un conteneur lancé seul, sans backend joignable,
+renvoie 502 sur `/api/` et le site affiche « Serveur injoignable » à la connexion.
+
+## Dépannage : « la connexion ne marche pas »
+Trois vérifications suffisent à situer la panne :
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/healthz      # 200 = nginx tourne
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/products # 200 = backend joignable (502 = BACKEND_URL)
+curl -s -X POST http://localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"username_or_email":"jordie","password":"jordie1234"}'                 # 200 = contrat à jour
+```
+- **422 avec « Field required » sur `username_or_email`** : le site tourne sur une version antérieure
+de `main` (avant le 3 décembre 2026), dont le client envoyait `{username}`. Fusionner `main` avec
+`feat/pages-frontend` corrige la connexion, la contribution et la recherche.
+- **401** : identifiants refusés (normal) ou jeton expiré (8 h) ; se reconnecter.
+- **502 / « Serveur injoignable »** : le conteneur ne joint pas le backend (`BACKEND_URL`).
 
 ## CI (GitHub Actions)
 À chaque push et chaque PR : `npm ci`, `npm test`, `npm run build`, puis build de l'image Docker.
