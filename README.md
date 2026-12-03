@@ -55,6 +55,16 @@ nginx sert `dist/`, répond `ok` sur `/healthz` (sondes Kubernetes) et relaie `/
 `--add-host=host.docker.internal:host-gateway`). Un conteneur lancé seul, sans backend joignable,
 renvoie 502 sur `/api/` et le site affiche « Serveur injoignable » à la connexion.
 
+## Pile complète (Docker Compose)
+```bash
+docker build -t sunuprix-backend:latest <chemin-vers-sunuprix-backend-ci>
+docker compose up --build      # site sur http://localhost:8080, API sur :8000
+docker compose ps              # les deux services doivent être « healthy »
+```
+`docker-compose.yml` construit le frontend, injecte `BACKEND_URL=http://backend:8000`, attend que
+le backend réponde sur `/health` avant de démarrer nginx, et sonde le frontend sur `/healthz`.
+Pour une image backend publiée : `BACKEND_IMAGE=moncompte/sunuprix-backend:latest docker compose up`.
+
 ## Dépannage : « la connexion ne marche pas »
 Trois vérifications suffisent à situer la panne :
 ```bash

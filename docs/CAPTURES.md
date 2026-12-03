@@ -101,11 +101,36 @@ et refus motivé obligatoire (6 relevés en attente au moment de la capture, don
 
 ![Modération](captures/07-moderation.png)
 
+## 8. Chemin de production (3 décembre 2026)
+
+Bundle `npm run build` servi sur `http://127.0.0.1:8080` par un proxy qui reproduit `nginx.conf`
+(`/healthz`, `/api/` relayé vers `BACKEND_URL`, repli SPA). Vérifié : `/healthz` → 200, bundle
+chargé, `POST /api/auth/login` → 200, redirection `#/contribuer`, puis déconnexion depuis
+`#/connexion` qui remet l'en-tête à « Connexion ».
+
+Docker n'étant pas installé sur la machine de vérification (aucun moteur de conteneur, pas de WSL,
+pas de nginx), **l'image et nginx n'ont pas été exécutés** : `docker-compose.yml`, le `HEALTHCHECK`
+ajouté au Dockerfile et les commandes du README sont fournis mais non testés ici.
+
+Captures à 930 px (largeur du panneau de prévisualisation), mêmes écrans que ci-dessus mais sur le
+build de production.
+
+![Connexion sur le build de production](captures/11-connexion-prod.png)
+
+Session contributeur réelle (`jordie`) ouverte via `/api/auth/login`, suivie de ses relevés
+(`/api/me/prices`) :
+
+![Session contributeur](captures/12-session-contributeur.png)
+
+Session administrateur (`chef`) sur la file de modération (`/api/admin/prices/pending`) :
+
+![Session administrateur](captures/13-session-admin.png)
+
 ## Autres preuves
 
 - **Contrat d'API** : [`API.md`](API.md) — les 13 routes, formes de réponse et codes d'erreur.
-- **Tests** : `npm test` — 65 tests, dont les parcours de pages exécutés sur le vrai client HTTP
-  branché sur le serveur simulé du contrat.
+- **Tests** : `npm test` — 66 tests, dont les parcours de pages exécutés sur le vrai client HTTP
+  branché sur le serveur simulé du contrat, et la déconnexion depuis la page Connexion.
 - **Vérification de bout en bout** : front branché sur le vrai backend (connexion, contribution,
   approbation admin) — voir `QUESTIONS_API.md` pour les écarts restants côté backend.
 - **Cartes Trello** : https://trello.com/b/EIsQVfoG/sunuprix-projet-devops-l3-big-data
