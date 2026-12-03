@@ -57,13 +57,32 @@ renvoie 502 sur `/api/` et le site affiche « Serveur injoignable » à la conne
 
 ## Pile complète (Docker Compose)
 ```bash
-docker build -t sunuprix-backend:latest <chemin-vers-sunuprix-backend-ci>
-docker compose up --build      # site sur http://localhost:8080, API sur :8000
-docker compose ps              # les deux services doivent être « healthy »
+docker compose up --build      # Postgres + backend + frontend : site sur http://localhost:8080
+docker compose ps              # les trois services doivent être « healthy »
 ```
-`docker-compose.yml` construit le frontend, injecte `BACKEND_URL=http://backend:8000`, attend que
-le backend réponde sur `/health` avant de démarrer nginx, et sonde le frontend sur `/healthz`.
-Pour une image backend publiée : `BACKEND_IMAGE=moncompte/sunuprix-backend:latest docker compose up`.
+`docker-compose.yml` démarre **PostgreSQL 16** (volume `db-data`), le backend FastAPI et le frontend
+nginx. Le backend reçoit `DATABASE_URL=postgresql+psycopg://…@db:5432/sunuprix` et un `JWT_SECRET`
+de développement ; nginx reçoit `BACKEND_URL=http://backend:8000` et n'est lancé qu'une fois le backend
+répondant sur `/health`. Le frontend est sondé sur `/healthz`.
+Par défaut le backend vient du Docker Hub (`dijachou/sunuprix-backend:30528f6`) :
+```bash
+BACKEND_IMAGE=moncompte/sunuprix-backend:<tag> docker compose up
+docker build -t sunuprix-backend:latest <chemin-vers-sunuprix-backend-ci>   # ou depuis les sources
+```
+Remplir la base : `docker compose exec backend python -m src.seed_demo` (idempotent).
+
+## Images publiées (Docker Hub)
+Les images sont publiées par la CI uniquement sur `push main`, avec les tags `<sha-court>` et `latest`.
+**Le tag court est la référence** : `latest` est réécrit à chaque publication et peut régresser.
+Au 3 décembre 2026, les images frontend publiées (`latest`, `3d80b22`, `aace901`) précèdent le correctif
+de connexion : elles envoient encore `{username}` et n'ont pas d'écran d'inscription. Il faut fusionner
+la branche `feat/pages-frontend` (PR #4) pour qu'une image utilisable soit publiée.
+
+## Kubernetes
+Les manifests (`Namespace`, `Secret`, `ConfigMap`, PostgreSQL, `Deployment`/`Service` backend et
+frontend, `Job` de seed) sont dans [`k8s/`](k8s) et se déploient par `kubectl apply -k k8s/`.
+Procédure complète, vérifications, mise à jour des tags et retour arrière :
+[`docs/DEPLOIEMENT.md`](docs/DEPLOIEMENT.md).
 
 ## Dépannage : « la connexion ne marche pas »
 Trois vérifications suffisent à situer la panne :
@@ -94,7 +113,8 @@ src/components/, utils/       états UI, format FCFA, fraîcheur, géolocalisati
 src/styles/                   thème
 tests/                        Vitest + faux fetch branché sur le serveur simulé
 tools/                        serveur-simule.js (contrat) et serveur-demo.js (HTTP, npm run api:demo)
-docs/                         API.md, HYPOTHESES.md, QUESTIONS_API.md, CAPTURES.md + captures/
+k8s/                          manifests Kubernetes (kustomization, Secret, Postgres, backend, frontend, Job de seed)
+docs/                         API.md, HYPOTHESES.md, QUESTIONS_API.md, CAPTURES.md, DEPLOIEMENT.md + captures/
 ```
 
 ## Qui fait quoi
