@@ -31,6 +31,12 @@ jobs:
       - name: Build Vite
         run: npm run build
 
+      - name: Valider les manifests Kubernetes
+        run: |
+          kubectl kustomize k8s > /tmp/sunuprix-k8s.yaml
+          grep -q "kind: Deployment" /tmp/sunuprix-k8s.yaml
+          grep -c "name: dijachou/sunuprix" /tmp/sunuprix-k8s.yaml
+
       - name: Calculer le tag de l'image (SHA court)
         id: vars
         run: |
