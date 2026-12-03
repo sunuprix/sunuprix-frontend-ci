@@ -191,6 +191,26 @@ describe('connexion', () => {
     await attendre();
     expect(session.getUser()).toMatchObject({ username: 'contributeur.demo', role: 'CONTRIBUTOR' });
   });
+
+  it('déconnecte depuis la page Connexion et prévient la navigation', async () => {
+    await connecter('contributeur.demo');
+    const evenements = vi.fn();
+    window.addEventListener('sunuprix:session', evenements);
+
+    const el = monter();
+    await login.render(el);
+    expect(el.querySelector('[data-action="deconnexion"]')).toBeTruthy();
+
+    el.querySelector('[data-action="deconnexion"]').click();
+    await attendre();
+
+    expect(session.getUser()).toBeNull();
+    expect(el.querySelector('form')).toBeTruthy();
+    // main.js écoute cet événement pour rafraîchir l'en-tête (compte affiché, liens de rôle).
+    expect(evenements).toHaveBeenCalled();
+
+    window.removeEventListener('sunuprix:session', evenements);
+  });
 });
 
 describe('inscription', () => {
