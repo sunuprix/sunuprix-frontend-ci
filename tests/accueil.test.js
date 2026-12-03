@@ -29,6 +29,11 @@ describe('page d’accueil', () => {
     expect(lignes[0].querySelector('a').getAttribute('href')).toMatch(/^#\/comparer\/\d+$/);
     // « Derniers prix publiés » : tri par date d'observation décroissante, pas par nombre de relevés.
     expect(lignes[0].textContent).toContain('Poisson yaboye');
+    // Étiquettes de la une : les 5 relevés les plus récents de l'API, liés à la comparaison.
+    const etiquettes = el.querySelectorAll('.etiquette a');
+    expect(etiquettes.length).toBe(5);
+    expect(etiquettes[0].textContent).toContain('Poisson yaboye');
+    expect(etiquettes[0].getAttribute('href')).toBe(lignes[0].querySelector('a').getAttribute('href'));
     expect(el.textContent).toContain('non garanti actuel');
     expect(el.textContent).not.toMatch(/prix garanti|officiel/i);
     el.remove();

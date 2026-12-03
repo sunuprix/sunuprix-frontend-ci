@@ -9,7 +9,7 @@
 
 ## Page d'accueil et thème
 - Une page d'accueil (`#/`, `src/pages/accueil.js`) a été ajoutée. Le cahier §15 la mentionne (« home ») pour M4, mais le prompt ne la listait pas.
-- Le thème visuel est éditorial (inspiration Zestwell) : fond crème, encre prune, filets fins, Oswald + Newsreader + DM Mono. **Aucune dépendance ajoutée** : thème en CSS, polices latines auto-hébergées dans `public/fonts/`. Pas de 3D, pas de panier ni de checkout (exclus du périmètre V1).
+- Le thème visuel est de type « affiche » : rouge #E40038, fond crème #FAF3E9, encre brune #201408, Anton + Archivo + DM Mono, cartes à ombre rouge décalée. L’accueil a une une rouge animée au défilement (étiquettes de vrais relevés), figée si `prefers-reduced-motion`. **Aucune dépendance ajoutée** : thème en CSS, polices latines auto-hébergées dans `public/fonts/`. Pas de 3D, pas de panier ni de checkout (exclus du périmètre V1).
 - Le catalogue est découpé en trois vues (`#/catalogue`, `#/categories`, `#/marches`) reliées par des onglets ; une catégorie s'ouvre via `#/catalogue?category_id=…`.
 - Les chiffres de l'accueil (produits, marchés, relevés approuvés) viennent de l'API. Aucun chiffre n'est inventé.
 - Les gris du thème respectent le contraste AA sur fond blanc (`--ink-3` = #6b7280).
