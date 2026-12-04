@@ -1,23 +1,21 @@
 import { api } from '../api/interface.js';
 import { badgeStatut } from '../components/statut.js';
 import { avecEtats, etatVide } from '../components/etats.js';
-import { escapeHtml, formatDateHeure, formatFCFA, urlSure } from '../utils/format.js';
+import { escapeHtml, formatDateHeure, formatFCFA } from '../utils/format.js';
 
 const compte = (releves, statut) => releves.filter((r) => r.status === statut).length;
 
 function lignes(releves) {
   return releves
-    .map((r) => {
-      const photo = urlSure(r.photo_url);
-      return `<tr>
+    .map(
+      (r) => `<tr>
         <td>${escapeHtml(r.product_name)}<span class="cellule__detail">/ ${escapeHtml(r.unit)}</span></td>
         <td>${escapeHtml(r.market_name)}<span class="cellule__detail">${escapeHtml(r.market_area)}</span></td>
         <td class="nombre">${formatFCFA(r.price)}</td>
         <td class="masquer-mobile">${formatDateHeure(r.observed_at)}</td>
         <td>${badgeStatut(r.status)}${r.reason ? `<span class="cellule__detail">${escapeHtml(r.reason)}</span>` : ''}</td>
-        <td>${photo ? `<a class="lien" href="${escapeHtml(photo)}" target="_blank" rel="noopener">Photo</a>` : '—'}</td>
-      </tr>`;
-    })
+      </tr>`,
+    )
     .join('');
 }
 
@@ -26,7 +24,7 @@ export async function render(el) {
     <header class="page__tete">
       <p class="page__sur">Suivi</p>
       <h1>Mes contributions</h1>
-      <p class="lede">Chaque relevé envoyé est contrôlé puis validé ou refusé par un administrateur. Le motif d'un refus est affiché ici.</p>
+      <p class="lede">Chaque relevé envoyé est contrôlé puis validé ou refusé par un administrateur. Seuls les relevés approuvés apparaissent au catalogue.</p>
     </header>
     <div class="compteurs" data-zone="compteurs"></div>
     <div class="filtres">
@@ -57,7 +55,7 @@ export async function render(el) {
     }
     zoneListe.innerHTML = `<div class="tableau-conteneur"><table>
       <caption class="sr-only">Mes relevés et leur statut</caption>
-      <thead><tr><th scope="col">Produit</th><th scope="col">Marché</th><th scope="col">Prix</th><th scope="col" class="masquer-mobile">Observé le</th><th scope="col">Statut</th><th scope="col">Photo</th></tr></thead>
+      <thead><tr><th scope="col">Produit</th><th scope="col">Marché</th><th scope="col">Prix</th><th scope="col" class="masquer-mobile">Observé le</th><th scope="col">Statut</th></tr></thead>
       <tbody>${lignes(affiches)}</tbody></table></div>`;
   };
 

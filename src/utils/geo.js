@@ -4,9 +4,13 @@
 
 const RAYON_TERRE_KM = 6371;
 
-/** Vrai si l'objet expose des coordonnées exploitables. */
+/** Nombre exploitable : accepte un nombre ou une chaîne numérique, ignore null / vide. */
+export const enNombre = (valeur) =>
+  valeur === null || valeur === undefined || valeur === '' ? NaN : Number(valeur);
+
+/** Vrai si l'objet expose des coordonnées exploitables (nombres ou chaînes numériques). */
 export const aDesCoordonnees = (point) =>
-  Number.isFinite(point?.latitude) && Number.isFinite(point?.longitude);
+  Number.isFinite(enNombre(point?.latitude)) && Number.isFinite(enNombre(point?.longitude));
 
 /** Distance à vol d'oiseau (formule de haversine), en kilomètres. */
 export function distanceKm(a, b) {

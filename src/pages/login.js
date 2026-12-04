@@ -1,4 +1,4 @@
-import { api, USE_MOCK } from '../api/interface.js';
+import { api } from '../api/interface.js';
 import { clearSession, getUser, setSession } from '../api/session.js';
 import { escapeHtml } from '../utils/format.js';
 
@@ -49,16 +49,12 @@ export async function render(el, { query } = {}) {
         <p class="champ__erreur" data-zone="erreur" role="alert"></p>
         <button type="submit" class="bouton">Se connecter</button>
       </form>
-      <p class="champ__aide" data-zone="demo" hidden>
-        Mode démonstration : <code>contributeur.demo</code> ou <code>admin.demo</code>, mot de passe <code>demo1234</code>.
-      </p>
+      <p class="note">Pas encore de compte ? <a class="lien" href="#/inscription">Créer un compte contributeur</a></p>
     </div>`;
 
   const form = el.querySelector('form');
   const erreur = el.querySelector('[data-zone="erreur"]');
   const bouton = form.querySelector('button[type="submit"]');
-  const demo = el.querySelector('[data-zone="demo"]');
-  demo.hidden = !USE_MOCK;
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();

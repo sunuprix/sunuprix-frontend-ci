@@ -1,14 +1,17 @@
-// Rendu de la page d'accueil avec le client simulé : chiffres, aperçu, et état d'erreur.
-import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
+// Rendu de la page d'accueil sur le client réel : chiffres, aperçu, et état d'erreur.
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 
 let accueil;
-let mock;
+let installerFauxBackend;
+
 beforeAll(async () => {
-  vi.stubEnv('VITE_USE_MOCK', 'true');
   accueil = await import('../src/pages/accueil.js');
-  mock = await import('../src/api/mock.js');
+  ({ installerFauxBackend } = await import('./faux-fetch.js'));
 });
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => installerFauxBackend());
+afterEach(() => {
+  delete globalThis.fetch;
+});
 
 const attendreRendu = () => new Promise((r) => setTimeout(r, 0));
 
@@ -24,13 +27,20 @@ describe('page d’accueil', () => {
     const lignes = el.querySelectorAll('[data-zone="apercu"] tbody tr');
     expect(lignes.length).toBe(6);
     expect(lignes[0].querySelector('a').getAttribute('href')).toMatch(/^#\/comparer\/\d+$/);
+    // « Derniers prix publiés » : tri par date d'observation décroissante, pas par nombre de relevés.
+    expect(lignes[0].textContent).toContain('Poisson yaboye');
+    // Étiquettes de la une : les 5 relevés les plus récents de l'API, liés à la comparaison.
+    const etiquettes = el.querySelectorAll('.etiquette a');
+    expect(etiquettes.length).toBe(5);
+    expect(etiquettes[0].textContent).toContain('Poisson yaboye');
+    expect(etiquettes[0].getAttribute('href')).toBe(lignes[0].querySelector('a').getAttribute('href'));
     expect(el.textContent).toContain('non garanti actuel');
     expect(el.textContent).not.toMatch(/prix garanti|officiel/i);
     el.remove();
   });
 
-  it('affiche l’état d’erreur si l’API échoue', async () => {
-    vi.spyOn(mock, 'getProducts').mockRejectedValue(new Error('Serveur injoignable.'));
+  it('affiche l’état d’erreur si l’API est injoignable', async () => {
+    globalThis.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
     const el = document.createElement('div');
     document.body.append(el);
     await accueil.render(el);

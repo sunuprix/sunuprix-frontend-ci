@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { formatFCFA, escapeHtml } from '../src/utils/format.js';
+import { formatFCFA, escapeHtml, urlSure } from '../src/utils/format.js';
 import { ageEnJours, estAncien, libelleFraicheur, SEUIL_ANCIEN_JOURS } from '../src/utils/fraicheur.js';
-import { validerContribution, PHOTO_TAILLE_MAX } from '../src/utils/validation.js';
+import { validerContribution } from '../src/utils/validation.js';
 
 const espaces = (s) => s.replace(/\s/g, ' ');
 
@@ -10,6 +10,22 @@ describe('formatFCFA', () => {
     expect(espaces(formatFCFA(1250))).toBe('1 250 FCFA');
     expect(espaces(formatFCFA(1500000))).toBe('1 500 000 FCFA');
     expect(formatFCFA(90)).toBe('90 FCFA');
+  });
+});
+
+describe('urlSure', () => {
+  it('accepte http(s), chemin interne et image en data URI', () => {
+    expect(urlSure('https://exemple.sn/photo.jpg')).toBe('https://exemple.sn/photo.jpg');
+    expect(urlSure('/captures/02-recherche.png')).toBe('/captures/02-recherche.png');
+    expect(urlSure('data:image/png;base64,AAA')).toBe('data:image/png;base64,AAA');
+  });
+
+  it('refuse les URL qui sortent du site et les schémas dangereux', () => {
+    expect(urlSure('//exemple.sn/phish')).toBe('');
+    expect(urlSure('/\\exemple.sn/phish')).toBe('');
+    expect(urlSure('javascript:alert(1)')).toBe('');
+    expect(urlSure('data:text/html,<script>')).toBe('');
+    expect(urlSure(null)).toBe('');
   });
 });
 
@@ -68,10 +84,7 @@ describe('validerContribution', () => {
     expect(Object.keys(e).sort()).toEqual(['market_id', 'product_id', 'source_note']);
   });
 
-  it('contrôle le type et la taille de la photo', () => {
-    const photo = (type, size) => ({ type, size });
-    expect(validerContribution({ ...valide, photo: photo('image/jpeg', 1000) }, maintenant)).toEqual({});
-    expect(validerContribution({ ...valide, photo: photo('application/pdf', 1000) }, maintenant).photo).toMatch(/Formats/);
-    expect(validerContribution({ ...valide, photo: photo('image/png', PHOTO_TAILLE_MAX + 1) }, maintenant).photo).toMatch(/5 Mo/);
+  it('ignore une éventuelle photo : le backend n’en accepte pas', () => {
+    expect(validerContribution({ ...valide, photo: { type: 'application/pdf', size: 9_000_000 } }, maintenant)).toEqual({});
   });
 });

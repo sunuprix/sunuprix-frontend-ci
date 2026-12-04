@@ -4,9 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# false = vrai backend via /api ; true = données fictives (démo sans backend)
-ARG VITE_USE_MOCK=false
-ENV VITE_USE_MOCK=$VITE_USE_MOCK
+# Le build appelle l'API réelle via /api (relayée par nginx vers BACKEND_URL).
 RUN npm run build
 
 # Étape 2 : nginx sert dist/ et relaie /api vers le backend
@@ -16,3 +14,6 @@ ENV BACKEND_URL=http://backend:8000
 COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 EXPOSE 80
+# Sonde de sante : la même route que Kubernetes/Compose (/healthz).
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -q -O - http://127.0.0.1/healthz || exit 1

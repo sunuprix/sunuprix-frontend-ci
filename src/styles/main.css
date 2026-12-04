@@ -1,28 +1,31 @@
-/* SunuPrix — thème éditorial (inspiration Zestwell) : crème, encre prune, Oswald + Newsreader + DM Mono.
+/* SunuPrix — thème « affiche » : rouge #E40038, crème, encre brune, Anton + Archivo + DM Mono.
    Contraintes du cahier : démonstrateur responsive, ni 3D, ni panier, ni paiement. Mobile d'abord. */
 :root {
-  --wall: #fff9ec;
-  --page: #fff9ef;
-  --surface: #fffcf3;
-  --ink: #3a3550;
-  --ink-60: rgba(58, 53, 80, 0.6);
-  --ink-45: rgba(58, 53, 80, 0.45);
-  --ink-35: rgba(58, 53, 80, 0.35);
-  --ink-15: rgba(58, 53, 80, 0.15);
-  --lemon: #fbe46d;
-  --blush: #f7d2d1;
-  --chip-on: #fceb93;
-  --band: #fbf3e4;
-  --brique: #a6432f;
-  --brique-fond: #fbe3dc;
-  --focus: #3a3550;
-  --display: 'Oswald', 'Arial Narrow', sans-serif;
-  --serif: 'Newsreader', Georgia, serif;
+  --wall: #faf3e9;
+  --page: #f4eadb;
+  --surface: #fffaf2;
+  --ink: #201408;
+  --ink-60: rgba(32, 20, 8, 0.64);
+  --ink-45: rgba(32, 20, 8, 0.45);
+  --ink-35: rgba(32, 20, 8, 0.35);
+  --ink-15: rgba(32, 20, 8, 0.15);
+  --rouge: #e40038;
+  --rouge-fonce: #b8002d;
+  --lemon: #f6c945;
+  --blush: #fbd5dc;
+  --chip-on: #fbd5dc;
+  --band: #f4eadb;
+  --brique: #b8002d;
+  --brique-fond: #fde3e8;
+  --focus: #e40038;
+  --display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --serif: 'Archivo', system-ui, sans-serif;
   --mono: 'DM Mono', ui-monospace, monospace;
+  --ombre: 6px 6px 0 var(--rouge);
   --rayon: 2px;
   --gouttiere: 20px;
   font-family: var(--serif);
-  font-size: 16.5px;
+  font-size: 16px;
   line-height: 1.55;
   color: var(--ink);
   background: var(--wall);
@@ -42,7 +45,7 @@ p a, .lien {
 p a:hover, .lien:hover { text-decoration-color: var(--ink); }
 button { font: inherit; color: inherit; border: 0; background: transparent; cursor: pointer; }
 img { max-width: 100%; height: auto; display: block; }
-h1, h2, h3 { font-family: var(--display); font-weight: 600; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1; }
+h1, h2, h3 { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.01em; line-height: 0.95; }
 h1 { font-size: clamp(34px, 5vw, 56px); margin-bottom: 14px; }
 h2 { font-size: clamp(22px, 2.6vw, 30px); margin-bottom: 12px; }
 h3 { font-size: 17px; font-weight: 500; }
@@ -61,7 +64,8 @@ h3 { font-size: 17px; font-weight: 500; }
   display: flex; align-items: center; gap: 20px;
   max-width: 1120px; margin: 0 auto; padding: 12px var(--gouttiere);
 }
-.logo { flex: none; font-family: var(--serif); font-size: 21px; font-weight: 500; letter-spacing: -0.01em; }
+.logo { flex: none; font-family: var(--display); font-size: 24px; letter-spacing: 0.02em; text-transform: uppercase; }
+.logo span { color: var(--rouge); }
 .nav {
   display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; min-width: 0; margin-left: auto;
   font-family: var(--serif); font-size: 15px; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none;
@@ -72,7 +76,7 @@ h3 { font-size: 17px; font-weight: 500; }
   padding: 7px 10px; color: var(--ink); opacity: 0.8; border-bottom: 1px solid transparent;
 }
 .nav a:hover, .nav .bouton--lien:hover { opacity: 1; }
-.nav a[aria-current='page'] { opacity: 1; border-bottom-color: var(--ink); }
+.nav a[aria-current='page'] { opacity: 1; border-bottom: 2px solid var(--rouge); }
 .nav__utilisateur { padding: 0 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; color: var(--ink-60); }
 .bandeau-demo {
   max-width: 1120px; margin: 0 auto; padding: 0 var(--gouttiere) 8px;
@@ -94,21 +98,23 @@ h3 { font-size: 17px; font-weight: 500; }
 .bouton {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 44px; padding: 0 20px; border-radius: var(--rayon); border: 1px solid var(--ink);
-  background: var(--ink); color: var(--wall); font-family: var(--display); font-size: 13px;
-  font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
+  background: var(--ink); color: var(--wall); font-family: var(--display); font-size: 14px;
+  font-weight: 400; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
   transition: background 0.2s, color 0.2s, border-color 0.2s;
 }
-.bouton:hover { background: #2a2640; border-color: #2a2640; }
+.bouton:hover { background: var(--rouge); border-color: var(--rouge); }
+.bouton--rouge { background: var(--rouge); border-color: var(--rouge); color: var(--wall); }
+.bouton--rouge:hover { background: var(--ink); border-color: var(--ink); }
 .bouton:disabled { opacity: 0.5; cursor: not-allowed; }
 .bouton--secondaire { background: transparent; border-color: var(--ink-35); color: var(--ink); }
-.bouton--secondaire:hover { background: rgba(58, 53, 80, 0.05); border-color: var(--ink); }
+.bouton--secondaire:hover { background: rgba(32, 20, 8, 0.05); border-color: var(--ink); }
 .bouton--danger { background: var(--brique); border-color: var(--brique); color: #fff; }
 .bouton--danger:hover { background: #8f3b2e; border-color: #8f3b2e; }
 .bouton--lien {
   min-height: auto; padding: 7px 10px; border: 0; background: none; color: var(--ink);
   font-family: var(--serif); font-size: 15px; font-weight: 400; letter-spacing: 0; text-transform: none;
 }
-.bouton--lien:hover { background: rgba(58, 53, 80, 0.05); }
+.bouton--lien:hover { background: rgba(32, 20, 8, 0.05); }
 
 /* ---------- Surfaces ---------- */
 .surface, .carte, .etat { background: var(--surface); border: 1px solid var(--ink-15); border-radius: var(--rayon); }
@@ -154,7 +160,7 @@ h3 { font-size: 17px; font-weight: 500; }
 }
 .champ [aria-invalid='true'] { border-color: var(--brique); }
 .champ__aide { font-size: 13px; color: var(--ink-60); }
-.champ__aide code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); background: rgba(58, 53, 80, 0.06); padding: 1px 5px; border-radius: 2px; }
+.champ__aide code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); background: rgba(32, 20, 8, 0.06); padding: 1px 5px; border-radius: 2px; }
 .champ__erreur { font-size: 12.5px; color: var(--brique); }
 .champ__erreur:empty { display: none; }
 
@@ -200,18 +206,18 @@ td.nombre { font-family: var(--mono); font-size: 13px; font-weight: 500; white-s
   letter-spacing: 0.06em; text-transform: uppercase;
 }
 .puce:hover { color: var(--ink); border-color: var(--ink); }
-.puce[aria-pressed='true'] { background: var(--chip-on); border-color: var(--ink); color: var(--ink); }
+.puce[aria-pressed='true'] { background: var(--rouge); border-color: var(--rouge); color: var(--wall); }
 
 .grille-produits { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .produit {
   display: flex; flex-direction: column; gap: 7px; padding: 18px;
   border: 1px solid var(--ink-15); border-radius: var(--rayon); background: var(--surface);
-  transition: border-color 0.2s, background 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
-.produit:hover { border-color: var(--ink-35); background: var(--page); }
+.produit:hover { border-color: var(--ink); box-shadow: var(--ombre); }
 .produit .badge { align-self: flex-start; }
 .produit__nom { font-family: var(--serif); font-size: 19px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.produit__prix { font-family: var(--mono); font-size: 15px; font-weight: 500; color: var(--ink); }
+.produit__prix { font-family: var(--mono); font-size: 15px; font-weight: 500; color: var(--rouge); }
 .produit__prix span { font-family: var(--serif); font-size: 13px; font-weight: 400; color: var(--ink-60); }
 .produit__meta { font-size: 13.5px; color: var(--ink-60); }
 
@@ -232,7 +238,7 @@ td.nombre { font-family: var(--mono); font-size: 13px; font-weight: 500; white-s
   display: flex; gap: 18px; padding: 18px; margin-bottom: 10px;
   border: 1px solid var(--ink-15); border-radius: var(--rayon); background: var(--surface);
 }
-.releve--bas { border-color: var(--ink-35); background: var(--band); }
+.releve--bas { border-color: var(--ink); box-shadow: var(--ombre); background: var(--surface); }
 .releve__prix { min-width: 140px; font-family: var(--mono); font-size: 19px; font-weight: 500; }
 .releve__prix span { font-family: var(--serif); font-size: 12.5px; font-weight: 400; color: var(--ink-60); }
 .releve__corps { flex: 1; min-width: 0; }
@@ -255,12 +261,12 @@ td.nombre { font-family: var(--mono); font-size: 13px; font-weight: 500; white-s
 
 .compteurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 22px; }
 .compteur { padding: 16px 18px; border: 1px solid var(--ink-15); border-radius: var(--rayon); background: var(--surface); }
-.compteur__valeur { display: block; font-family: var(--display); font-size: 30px; font-weight: 600; line-height: 1; }
+.compteur__valeur { display: block; font-family: var(--display); font-size: 32px; font-weight: 400; line-height: 1; color: var(--rouge); }
 .compteur__libelle { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-60); }
 
 .cellule__detail { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 0.04em; color: var(--ink-60); margin-top: 2px; }
 
-/* Onglets du catalogue : segmented control à la Zestwell */
+/* Onglets du catalogue : contrôle segmenté */
 .tabs {
   display: inline-flex; gap: 3px; margin-bottom: 24px; padding: 3px;
   border: 1px solid var(--ink-35); border-radius: 99px; max-width: 100%; overflow-x: auto;
@@ -270,16 +276,16 @@ td.nombre { font-family: var(--mono); font-size: 13px; font-weight: 500; white-s
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-60); white-space: nowrap;
 }
 .tabs a:hover { color: var(--ink); }
-.tabs a[aria-current='page'] { background: var(--ink); color: var(--wall); }
+.tabs a[aria-current='page'] { background: var(--rouge); color: var(--wall); }
 
 /* Grilles catégories / marchés */
 .grille-categories { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .categorie {
   display: flex; flex-direction: column; gap: 5px; padding: 18px;
   border: 1px solid var(--ink-15); border-radius: var(--rayon); background: var(--surface);
-  transition: border-color 0.2s, background 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
-.categorie:hover { border-color: var(--ink-35); background: var(--page); }
+.categorie:hover { border-color: var(--ink); box-shadow: var(--ombre); }
 .categorie__nom { font-family: var(--serif); font-size: 19px; font-weight: 500; }
 .categorie__meta { font-family: var(--mono); font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-60); }
 .categorie__prix { font-size: 14px; color: var(--ink-60); }

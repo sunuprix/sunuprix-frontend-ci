@@ -1,7 +1,7 @@
-// Parcours complets sur le client simulé : consulter, comparer, contribuer, suivre, modérer.
-import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
+// Parcours complets sur le client réel, branché sur le serveur simulé via un faux `fetch`.
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
-let mock;
+let http;
 let session;
 let catalogue;
 let categories;
@@ -9,37 +9,39 @@ let marches;
 let recherche;
 let comparaison;
 let login;
+let inscription;
 let contribuer;
 let suivis;
 let admin;
+let installerFauxBackend;
 
 beforeAll(async () => {
-  vi.stubEnv('VITE_USE_MOCK', 'true');
-  [mock, session, catalogue, categories, marches, recherche, comparaison, login, contribuer, suivis, admin] = await Promise.all([
-    import('../src/api/mock.js'),
-    import('../src/api/session.js'),
-    import('../src/pages/catalogue.js'),
-    import('../src/pages/categories.js'),
-    import('../src/pages/marches.js'),
-    import('../src/pages/recherche.js'),
-    import('../src/pages/comparaison.js'),
-    import('../src/pages/login.js'),
-    import('../src/pages/contribuer.js'),
-    import('../src/pages/mes-contributions.js'),
-    import('../src/pages/admin.js'),
-  ]);
+  [http, session, { installerFauxBackend }, catalogue, categories, marches, recherche, comparaison, login, inscription, contribuer, suivis, admin] =
+    await Promise.all([
+      import('../src/api/http.js'),
+      import('../src/api/session.js'),
+      import('./faux-fetch.js'),
+      import('../src/pages/catalogue.js'),
+      import('../src/pages/categories.js'),
+      import('../src/pages/marches.js'),
+      import('../src/pages/recherche.js'),
+      import('../src/pages/comparaison.js'),
+      import('../src/pages/login.js'),
+      import('../src/pages/inscription.js'),
+      import('../src/pages/contribuer.js'),
+      import('../src/pages/mes-contributions.js'),
+      import('../src/pages/admin.js'),
+    ]);
 });
 
-afterAll(() => vi.unstubAllEnvs());
-
 beforeEach(() => {
-  mock.reset();
+  installerFauxBackend();
   session.clearSession();
   document.body.innerHTML = '';
 });
 
 const attendre = async () => {
-  for (let i = 0; i < 6; i += 1) await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 8; i += 1) await new Promise((r) => setTimeout(r, 0));
 };
 
 const monter = () => {
@@ -49,7 +51,7 @@ const monter = () => {
 };
 
 const connecter = async (username) => {
-  const r = await mock.login({ username, password: 'demo1234' });
+  const r = await http.login({ username, password: 'demo1234' });
   session.setSession({ token: r.access_token, user: r.user });
 };
 
@@ -148,8 +150,7 @@ describe('comparaison et localisation', () => {
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
-        getCurrentPosition: (ok) =>
-          ok({ coords: { latitude: 14.6708, longitude: -17.4381 } }), // Marché Sandaga
+        getCurrentPosition: (ok) => ok({ coords: { latitude: 14.6708, longitude: -17.4381 } }), // Marché Sandaga
       },
     });
 
@@ -190,6 +191,65 @@ describe('connexion', () => {
     await attendre();
     expect(session.getUser()).toMatchObject({ username: 'contributeur.demo', role: 'CONTRIBUTOR' });
   });
+
+  it('déconnecte depuis la page Connexion et prévient la navigation', async () => {
+    await connecter('contributeur.demo');
+    const evenements = vi.fn();
+    window.addEventListener('sunuprix:session', evenements);
+
+    const el = monter();
+    await login.render(el);
+    expect(el.querySelector('[data-action="deconnexion"]')).toBeTruthy();
+
+    el.querySelector('[data-action="deconnexion"]').click();
+    await attendre();
+
+    expect(session.getUser()).toBeNull();
+    expect(el.querySelector('form')).toBeTruthy();
+    // main.js écoute cet événement pour rafraîchir l'en-tête (compte affiché, liens de rôle).
+    expect(evenements).toHaveBeenCalled();
+
+    window.removeEventListener('sunuprix:session', evenements);
+  });
+});
+
+describe('inscription', () => {
+  it('crée un compte depuis le formulaire et ouvre la session', async () => {
+    const el = monter();
+    await inscription.render(el);
+
+    const form = el.querySelector('form');
+    form.elements.username.value = 'awa.diallo';
+    form.elements.email.value = 'awa.diallo@example.com';
+    form.elements.password.value = 'motdepasse1';
+    form.elements.confirmation.value = 'motdepasse1';
+    soumettre(form);
+    await attendre();
+
+    expect(session.getUser()).toMatchObject({ username: 'awa.diallo', role: 'CONTRIBUTOR' });
+    // Le compte existe vraiment côté API : la connexion suivante fonctionne.
+    const r = await http.login({ username: 'awa.diallo', password: 'motdepasse1' });
+    expect(r.access_token).toBeTruthy();
+  });
+
+  it('valide les champs avant tout appel réseau', async () => {
+    const el = monter();
+    await inscription.render(el);
+
+    const form = el.querySelector('form');
+    form.elements.username.value = 'ab';
+    form.elements.email.value = 'pas-un-email';
+    form.elements.password.value = 'court';
+    form.elements.confirmation.value = 'autre';
+    soumettre(form);
+    await attendre();
+
+    expect(el.querySelector('[data-erreur="username"]').textContent).toContain('3 à 60');
+    expect(el.querySelector('[data-erreur="email"]').textContent).toContain('invalide');
+    expect(el.querySelector('[data-erreur="password"]').textContent).toContain('8 caractères');
+    expect(el.querySelector('[data-erreur="confirmation"]').textContent).toContain('correspondent pas');
+    expect(session.getUser()).toBeNull();
+  });
 });
 
 describe('contribution et suivi', () => {
@@ -209,7 +269,7 @@ describe('contribution et suivi', () => {
     await attendre();
 
     expect(el.textContent).toContain('en attente de validation');
-    expect((await mock.getMyPrices()).some((r) => r.product_id === 3 && r.price === 410)).toBe(true);
+    expect((await http.getMyPrices()).some((r) => r.product_id === 3 && r.price === 410)).toBe(true);
 
     const suivi = monter();
     await suivis.render(suivi);
@@ -239,13 +299,13 @@ describe('contribution et suivi', () => {
     await contribuer.render(el);
     await attendre();
 
-    const avant = (await mock.getMyPrices()).length;
+    const avant = (await http.getMyPrices()).length;
     const form = el.querySelector('form');
     soumettre(form);
     await attendre();
     expect(el.querySelector('[data-erreur="product_id"]').textContent).toBeTruthy();
     expect(el.querySelector('[data-erreur="price"]').textContent).toBeTruthy();
-    expect(await mock.getMyPrices()).toHaveLength(avant);
+    expect(await http.getMyPrices()).toHaveLength(avant);
   });
 });
 

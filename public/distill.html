@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Distill — Built for people. Read by machines.</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#EEF0F2; --ink:#0F1115; --body:#2A2E35; --muted:#8B9098;
+  --code:#7A7F88; --comment:#B3B8BF; --hot:#FF5A1F; --hot-soft:#FFE1D3;
+  --cw:46vw; --ch:52vh; --gap:4.75vw; --top:40.2vh;
+  --sans:"Inter",system-ui,sans-serif;
+  --serif:"Newsreader",Georgia,serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--body); font-family:var(--sans);
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+
+.stage{position:absolute;inset:0;height:100vh;overflow:hidden}
+
+/* ---------- nav ---------- */
+.nav{position:relative;z-index:40;display:flex;align-items:center;gap:56px;height:56px;padding:0 20px}
+.logo{display:flex;align-items:center;gap:8px;color:var(--ink)}
+.logo svg{display:block}
+.logo span{font-weight:600;font-size:23px;letter-spacing:-.035em}
+.nav-links{display:flex;align-items:center;gap:38px;font-size:13px;font-weight:500}
+.nav-links a{display:inline-flex;align-items:center;gap:5px;color:var(--body)}
+.nav-links svg{opacity:.7}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:20px;font-size:12.5px;font-weight:500}
+.ghost{
+  height:32px;padding:0 17px;border:1px solid #C4C9CF;border-radius:999px;
+  background:rgba(255,255,255,.35);display:inline-flex;align-items:center;color:var(--body);
+}
+.hot{
+  height:32px;padding:0 17px;border:0;border-radius:999px;background:var(--hot);color:#fff;
+  display:inline-flex;align-items:center;font-weight:500;
+}
+
+/* ---------- hero ---------- */
+.hero{
+  position:relative;z-index:20;display:grid;grid-template-columns:1fr 34vw;gap:4vw;
+  padding:30px 8.9vw 0;align-items:start;
+}
+.eyebrow{
+  font-family:var(--mono);font-weight:500;font-size:11.5px;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--body);margin:0 0 14px;
+}
+h1{
+  margin:0;font-family:var(--serif);font-weight:400;font-size:clamp(30px,3vw,58px);
+  line-height:1.05;letter-spacing:-.025em;color:var(--ink);
+}
+h1 em{font-style:italic}
+.hero-right p{
+  margin:0;font-size:clamp(14px,1.05vw,19px);line-height:1.55;color:var(--body);max-width:34vw;
+}
+.cta{
+  margin-top:20px;height:40px;padding:0 22px;border:0;border-radius:999px;
+  background:var(--hot);color:#fff;font-size:13px;font-weight:500;
+  transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s ease;
+  display:inline-flex;align-items:center;
+}
+.cta:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(255,90,31,.28)}
+
+/* ---------- belt ---------- */
+.belt{
+  position:absolute;left:0;right:0;top:calc(var(--top) - 70px);
+  height:calc(var(--ch) + 140px);cursor:grab;touch-action:pan-y;z-index:5;
+}
+.belt.dragging{cursor:grabbing}
+.layer{position:absolute;inset:0}
+.codes{
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24vw);
+  mask-image:linear-gradient(90deg,transparent 0,#000 24vw);
+}
+.cards{pointer-events:none}
+canvas.fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+
+.card,.code{
+  position:absolute;top:70px;left:0;width:var(--cw);height:var(--ch);
+}
+.card{
+  border-radius:1.6vw;overflow:hidden;color:#fff;container-type:inline-size;
+  will-change:transform,clip-path;user-select:none;
+}
+.code{
+  overflow:hidden;white-space:pre;container-type:inline-size;visibility:hidden;
+}
+.code .src,.code .meta{
+  position:absolute;top:0;font-family:var(--mono);font-weight:400;
+  font-size:1.56cqw;line-height:1.39;
+}
+.code .src{left:0;color:var(--code)}
+.code .meta{left:51%;color:var(--comment)}
+
+/* ---------- scanner ---------- */
+.scan{
+  position:absolute;z-index:30;left:50%;width:0;
+  top:calc(var(--top) - 14px);height:calc(var(--ch) + 40px);pointer-events:none;
+}
+.scan i{
+  position:absolute;left:-2px;top:0;width:4px;height:100%;border-radius:4px;
+  background:linear-gradient(180deg,#ff7a3c 0%,var(--hot) 12%,var(--hot) 88%,#ff7a3c 100%);
+  box-shadow:0 0 10px 2px rgba(255,90,31,.85),0 0 34px 10px rgba(255,90,31,.38);
+}
+.scan b{
+  position:absolute;left:0;top:4%;width:42px;height:92%;
+  background:linear-gradient(90deg,rgba(255,110,50,.55),rgba(255,110,50,0));
+  filter:blur(6px);
+}
+
+/* ---------- counter ---------- */
+.badge{
+  position:absolute;z-index:35;left:50%;transform:translateX(-50%);
+  top:calc(var(--top) - 60px);display:flex;flex-direction:column;align-items:center;gap:9px;
+  pointer-events:none;
+}
+.badge label{font-size:11.5px;color:var(--muted)}
+.pill{
+  display:flex;height:26px;border-radius:999px;overflow:hidden;
+  box-shadow:0 0 18px rgba(255,90,31,.35);
+  font-family:var(--mono);font-weight:500;font-size:12.5px;
+  font-variant-numeric:tabular-nums;
+}
+.pill .num{
+  background:var(--hot);color:#fff;padding:0 11px 0 13px;min-width:8.2ch;
+  display:flex;align-items:center;justify-content:flex-end;
+}
+.pill .pct{
+  background:var(--hot-soft);color:#D9430F;font-size:11px;padding:0 12px 0 10px;
+  display:flex;align-items:center;
+}
+
+/* ---------- card kit ---------- */
+.photo{position:absolute;inset:0;background-size:cover;background-position:center}
+.k-nav{
+  position:absolute;left:4.4cqw;right:4.4cqw;top:4cqw;z-index:3;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.k-logo{display:flex;align-items:center;gap:1.3cqw;font-weight:500;font-size:4.6cqw;letter-spacing:-.03em}
+.k-logo svg{width:5.4cqw;height:4.2cqw;display:block}
+.k-menu{display:flex;align-items:center;gap:3.4cqw;font-size:1.32cqw;font-weight:500;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.k-menu .on{border:1px solid rgba(255,255,255,.6);border-radius:999px;padding:.7cqw 1.6cqw;margin:-.7cqw -1.6cqw;opacity:1}
+
+/* card 1 — home */
+.card--home .veil{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(20,10,4,.25) 0%,rgba(20,10,4,0) 30%,rgba(20,10,4,.55) 100%);
+}
+.home-foot{
+  position:absolute;left:4.4cqw;right:4.4cqw;bottom:4.4cqw;z-index:3;
+  display:flex;align-items:flex-end;justify-content:space-between;gap:4cqw;
+}
+.stats{display:flex;gap:4cqw}
+.stat{display:flex;flex-direction:column;gap:1cqw}
+.stat + .stat{border-left:1px solid rgba(255,255,255,.35);padding-left:4cqw}
+.stat b{font-weight:300;font-size:9cqw;line-height:.9;letter-spacing:-.04em}
+.stat span{font-size:1.9cqw}
+.tagline{margin:0;width:24cqw;font-size:2.2cqw;line-height:1.3}
+
+/* card 2 — pricing */
+.card--price{
+  background:radial-gradient(120% 90% at 20% 110%,#FF6A1F 0%,#FF9A4A 35%,#F7C79A 62%,#EFD9C4 100%);
+  color:#2A1406;
+}
+.card--price .k-menu .on{border-color:rgba(42,20,6,.45)}
+.price{position:absolute;left:4.4cqw;top:38%;font-weight:300;font-size:13cqw;letter-spacing:-.05em;line-height:1}
+.price .cur{font-size:.4em;vertical-align:.55em;letter-spacing:0}
+.price-sub{
+  position:absolute;left:4.4cqw;top:62%;font-family:var(--mono);font-size:1.6cqw;
+  letter-spacing:.1em;opacity:.75;
+}
+.plans{position:absolute;right:4.4cqw;top:38%;width:36cqw;font-size:1.7cqw}
+.plan{display:flex;justify-content:space-between;padding:1.5cqw 0;border-top:1px solid rgba(42,20,6,.25)}
+.start{
+  position:absolute;left:4.4cqw;bottom:4.4cqw;background:#2A1406;color:#F7E6D6;
+  border-radius:999px;padding:1.4cqw 2.6cqw;font-size:1.6cqw;
+}
+
+/* card 3 — case study */
+.card--case .photo{filter:blur(1.4cqw) saturate(1.1);transform:scale(1.12)}
+.card--case .veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(25,14,8,.15),rgba(25,14,8,.55))}
+.kicker{position:absolute;left:4.4cqw;top:17%;z-index:3;font-family:var(--mono);font-size:1.4cqw;letter-spacing:.12em}
+.case-title{position:absolute;left:4.4cqw;top:24%;width:56cqw;z-index:3;margin:0;font-family:var(--serif);font-weight:400;font-size:4.6cqw;line-height:1.12;letter-spacing:-.01em}
+.case-stats{position:absolute;left:4.4cqw;right:4.4cqw;bottom:4.4cqw;z-index:3;display:grid;grid-template-columns:repeat(3,1fr);gap:3cqw}
+.cs{border-top:1px solid rgba(255,255,255,.4);padding-top:1.4cqw;font-size:1.4cqw}
+.cs b{display:block;font-weight:300;font-size:6cqw;line-height:1;letter-spacing:-.04em;margin-bottom:.8cqw}
+
+/* card 4 — vision */
+.card--vision{background:#1B1311}
+.tiles{position:absolute;left:4.4cqw;right:4.4cqw;top:21%;height:46%;z-index:3;display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:2cqw}
+.tile{border-radius:1.4cqw;background-size:cover;background-position:center}
+.quote{
+  display:flex;align-items:flex-end;font-family:var(--serif);font-size:3.4cqw;
+  line-height:1.22;letter-spacing:-.01em;
+}
+.quote em{opacity:.75}
+.vision-foot{
+  position:absolute;left:4.4cqw;right:4.4cqw;bottom:4.4cqw;z-index:3;
+  display:flex;justify-content:space-between;gap:4cqw;font-size:1.6cqw;opacity:.7;
+}
+
+/* card 5 — alloy */
+.card--alloy{background:#140C08}
+.card--alloy .photo{filter:blur(.6cqw);transform:scale(1.06)}
+.card--alloy .veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(20,12,8,0) 45%,rgba(20,12,8,.55))}
+.alloy-title{position:absolute;left:4.4cqw;bottom:4.4cqw;z-index:3;font-size:1.7cqw}
+.alloy-title b{display:block;font-family:var(--serif);font-style:italic;font-weight:400;font-size:7.4cqw;line-height:.98;letter-spacing:-.02em}
+.specs{position:absolute;right:4.4cqw;bottom:4.4cqw;width:30cqw;z-index:3;font-size:1.5cqw}
+.spec{display:flex;justify-content:space-between;gap:2cqw;border-top:1px solid rgba(255,255,255,.35);padding:1.2cqw 0}
+
+/* card 6 — journal */
+.card--journal{background:#E9ECF1;color:#121A2A}
+.card--journal .k-menu{opacity:.7}
+.card--journal .k-menu .on{border-color:rgba(18,26,42,.35)}
+.j-title{position:absolute;left:4.4cqw;top:23%;margin:0;font-family:var(--serif);font-weight:400;font-size:5.6cqw;line-height:1.05;letter-spacing:-.02em}
+.j-title em{font-style:italic;color:#46618E;display:block}
+.posts{position:absolute;left:4.4cqw;right:4.4cqw;bottom:5cqw;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:3cqw}
+.post .thumb{aspect-ratio:4/3;border-radius:1.2cqw;background-size:cover;background-position:center;margin-bottom:1.4cqw}
+.post .kick{font-family:var(--mono);font-size:1.2cqw;color:#6A7891;letter-spacing:.08em}
+.post .ttl{font-size:1.55cqw;line-height:1.25;margin-top:.7cqw}
+
+/* ---------- responsive ---------- */
+@media (max-width:767px){
+  :root{--cw:84vw;--ch:54vw;--gap:7vw;--top:54svh}
+  .nav{gap:12px;padding:0 16px}
+  .nav-links,.nav-right .link-signin,.nav-right .ghost{display:none}
+  .nav-right{gap:0}
+  .nav-right .hot{height:30px;padding:0 13px;font-size:12px}
+  .hero{grid-template-columns:1fr;gap:14px;padding:18px 20px 0}
+  h1{font-size:34px}
+  .hero-right p{font-size:14px;max-width:none}
+  .cta{margin-top:14px}
+  .codes{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30vw);mask-image:linear-gradient(90deg,transparent 0,#000 30vw)}
+}
+@media (max-width:767px) and (max-height:700px){
+  :root{--top:58svh}
+}
+@media (prefers-reduced-motion:reduce){
+  .cta{transition:none}
+}
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <header class="nav">
+    <a class="logo" href="#" aria-label="Distill">
+      <svg width="19" height="23" viewBox="0 0 19 23" fill="none" aria-hidden="true">
+        <path d="M9.5 0C9.5 0 0 10.2 0 15a9.5 9.5 0 0 0 19 0C19 10.2 9.5 0 9.5 0Z" fill="currentColor"/>
+        <path d="M5.9 15.2c0 2.2 1.6 3.9 3.7 3.9" stroke="var(--bg)" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>
+      <span>Distill</span>
+    </a>
+
+    <nav class="nav-links">
+      <a href="#">Product
+        <svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M1 1l3 3 3-3" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>
+      </a>
+      <a href="#">Use cases
+        <svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M1 1l3 3 3-3" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>
+      </a>
+      <a href="#">Resources
+        <svg width="8" height="5" viewBox="0 0 8 5" aria-hidden="true"><path d="M1 1l3 3 3-3" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg>
+      </a>
+      <a href="#">Pricing</a>
+    </nav>
+
+    <div class="nav-right">
+      <a class="link-signin" href="#">Sign in</a>
+      <button class="ghost" type="button">Start a free trial</button>
+      <button class="hot" type="button">Book a demo</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-left">
+      <p class="eyebrow">AI readability</p>
+      <h1>Built for people.<br><em>Read by machines.</em></h1>
+    </div>
+    <div class="hero-right">
+      <p>Distill detects AI agents at the edge and serves them a clean, token&#8209;light version of every page, without changing a pixel of what people see.</p>
+      <button class="cta" type="button">Explore Distill</button>
+    </div>
+  </section>
+
+  <div class="scan" aria-hidden="true"><b></b><i></i></div>
+
+  <div class="badge" aria-hidden="true">
+    <label>Token reduction</label>
+    <div class="pill">
+      <span class="num" id="badge-num">−48,193</span>
+      <span class="pct" id="badge-pct">91% less</span>
+    </div>
+  </div>
+
+  <div class="belt" id="belt">
+    <div class="layer codes" id="codes"></div>
+    <div class="layer cards" id="cards"></div>
+    <canvas class="fx" id="fx"></canvas>
+  </div>
+</div>
+
+<!-- card + code templates are built here in HTML, then lifted into the layers -->
+<template id="tt">
+<!-- 1. home -->
+<article class="card card--home" data-i="0" data-orig="70411" data-dist="6140">
+  <div class="photo" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/0e201fcd-ffc0-46a0-bd06-faa07bf0e84b.webp')"></div>
+  <div class="veil"></div>
+  <div class="k-nav">
+    <div class="k-logo">
+      <svg viewBox="0 0 54 42" fill="none" aria-hidden="true"><path d="M3 39 19 6l13 26M20 39 34 12l17 27" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Kessler</span>
+    </div>
+    <nav class="k-menu"><span>Products</span><span>Impact</span><span>About</span></nav>
+  </div>
+  <div class="home-foot">
+    <div class="stats">
+      <div class="stat"><b>200x</b><span>stronger</span></div>
+      <div class="stat"><b>87%</b><span>lower emissions</span></div>
+    </div>
+    <p class="tagline">Advanced materials for a stronger tomorrow.</p>
+  </div>
+</article>
+<div class="code" data-i="0"><div class="src">&lt;h1&gt;Kessler — Advanced materials&lt;/h1&gt;
+&lt;p&gt;
+  Advanced materials for a stronger
+  tomorrow. Ceramic-matrix alloys made
+  with desert sand and solar heat.
+&lt;/p&gt;
+&lt;h2&gt;At a glance&lt;/h2&gt;
+&lt;ul&gt;
+  &lt;li&gt;Strength: 200x steel by weight&lt;/li&gt;
+  &lt;li&gt;Emissions: 87% lower&lt;/li&gt;
+  &lt;li&gt;Plants: Nevada, Atacama, Oman&lt;/li&gt;
+  &lt;li&gt;Founded: 2019&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Products&lt;/h2&gt;
+&lt;ul&gt;
+  &lt;li&gt;K-Alloy 7 — structural&lt;/li&gt;
+  &lt;li&gt;Basalt fibre — tensile&lt;/li&gt;
+  &lt;li&gt;Ceramic matrix — thermal&lt;/li&gt;
+&lt;/ul&gt;
+&lt;a href="/demo"&gt;Book a demo&lt;/a&gt;</div><div class="meta">&lt;!-- distilled: 6,140 tokens --&gt;
+&lt;!-- original: 70,411 tokens --&gt;
+&lt;!-- kessler.co/ --&gt;</div></div>
+
+<!-- 2. price -->
+<article class="card card--price" data-i="1" data-orig="41208" data-dist="4960">
+  <div class="k-nav">
+    <div class="k-logo">
+      <svg viewBox="0 0 54 42" fill="none" aria-hidden="true"><path d="M3 39 19 6l13 26M20 39 34 12l17 27" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Kessler</span>
+    </div>
+    <nav class="k-menu"><span>Products</span><span class="on">Pricing</span><span>Contact</span></nav>
+  </div>
+  <div class="price"><span class="cur">$</span>2,400</div>
+  <div class="price-sub">PER MONTH · INDUSTRIAL</div>
+  <div class="plans">
+    <div class="plan"><span>Pilot</span><span>$299</span></div>
+    <div class="plan"><span>Industrial</span><span>$2,400</span></div>
+    <div class="plan"><span>Foundry</span><span>Custom</span></div>
+  </div>
+  <div class="start">Start a pilot</div>
+</article>
+<div class="code" data-i="1"><div class="src">&lt;h1&gt;Kessler — Pricing&lt;/h1&gt;
+&lt;p&gt;
+  Three plans for every scale of
+  production. Start small, scale to
+  full foundry output.
+&lt;/p&gt;
+&lt;h2&gt;Pilot — $299 / mo&lt;/h2&gt;
+&lt;ul&gt;
+  &lt;li&gt;Sample batches: 4 / mo&lt;/li&gt;
+  &lt;li&gt;Alloy grades: 2&lt;/li&gt;
+  &lt;li&gt;Support: email&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Industrial — $2,400 / mo&lt;/h2&gt;
+&lt;ul&gt;
+  &lt;li&gt;Tonnage: up to 40 t / mo&lt;/li&gt;
+  &lt;li&gt;Alloy grades: all&lt;/li&gt;
+  &lt;li&gt;Certification: ISO 9001&lt;/li&gt;
+  &lt;li&gt;Support: dedicated engineer&lt;/li&gt;
+&lt;/ul&gt;</div><div class="meta">&lt;!-- distilled: 4,960 tokens --&gt;
+&lt;!-- original: 41,208 tokens --&gt;
+&lt;!-- kessler.co/pricing --&gt;</div></div>
+
+<!-- 3. case study -->
+<article class="card card--case" data-i="2" data-orig="98432" data-dist="6300">
+  <div class="photo" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/2bebad68-8177-446a-9550-d64074166364.webp')"></div>
+  <div class="veil"></div>
+  <div class="k-nav">
+    <div class="k-logo">
+      <svg viewBox="0 0 54 42" fill="none" aria-hidden="true"><path d="M3 39 19 6l13 26M20 39 34 12l17 27" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Kessler</span>
+    </div>
+    <nav class="k-menu"><span>Products</span><span>Impact</span><span>About</span></nav>
+  </div>
+  <div class="kicker">CASE STUDY · ATLAS RAIL</div>
+  <h2 class="case-title">How Atlas Rail cut track weight by a third in eighteen months</h2>
+  <div class="case-stats">
+    <div class="cs"><b>34%</b>lighter track</div>
+    <div class="cs"><b>3.4x</b>service life</div>
+    <div class="cs"><b>0</b>unplanned closures</div>
+  </div>
+</article>
+<div class="code" data-i="2"><div class="src">&lt;h1&gt;Case study: Atlas Rail&lt;/h1&gt;
+&lt;p&gt;
+  How Atlas Rail cut track weight by
+  a third in eighteen months.
+&lt;/p&gt;
+&lt;h2&gt;The challenge&lt;/h2&gt;
+&lt;p&gt;
+  1,200 km of desert line, rails
+  warping above 50 °C every summer.
+&lt;/p&gt;
+&lt;h2&gt;The result&lt;/h2&gt;
+&lt;ul&gt;
+  &lt;li&gt;34% lighter track sections&lt;/li&gt;
+  &lt;li&gt;3.4x longer service life&lt;/li&gt;
+  &lt;li&gt;0 unplanned closures in 2025&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;
+  We stopped losing summers.
+  — Head of Infrastructure
+&lt;/p&gt;</div><div class="meta">&lt;!-- distilled: 6,300 tokens --&gt;
+&lt;!-- original: 98,432 tokens --&gt;
+&lt;!-- kessler.co/cases/atlas-rail --&gt;</div></div>
+
+<!-- 4. vision -->
+<article class="card card--vision" data-i="3" data-orig="55870" data-dist="8215">
+  <div class="k-nav">
+    <div class="k-logo">
+      <svg viewBox="0 0 54 42" fill="none" aria-hidden="true"><path d="M3 39 19 6l13 26M20 39 34 12l17 27" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Kessler</span>
+    </div>
+    <nav class="k-menu"><span>Products</span><span class="on">Vision</span><span>About</span></nav>
+  </div>
+  <div class="tiles">
+    <div class="tile" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/e80ba08d-d7b6-4b27-b0cd-8d0ad09c788c.webp')"></div>
+    <div class="tile" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/62b0d7c1-3eb7-44bd-9b19-57b975fb250f.webp')"></div>
+    <div class="quote">The Kessler vision: <em>&nbsp;materials that outlast the people who made them.</em></div>
+  </div>
+  <div class="vision-foot">
+    <span>How Kessler pours alloy<br>at the edge of the desert</span>
+    <span>Manifesto · 6 min</span>
+  </div>
+</article>
+<div class="code" data-i="3"><div class="src">&lt;article&gt;
+  &lt;h1&gt;The Kessler vision&lt;/h1&gt;
+  &lt;p&gt;
+    Materials that outlast the people
+    who made them.
+  &lt;/p&gt;
+  &lt;p&gt;
+    We build where the sun is
+    strongest and the sand is free:
+    three plants, one closed loop.
+  &lt;/p&gt;
+  &lt;h2&gt;Principles&lt;/h2&gt;
+  &lt;ol&gt;
+    &lt;li&gt;Heat from the sun, not gas&lt;/li&gt;
+    &lt;li&gt;Sand in, scrap back in&lt;/li&gt;
+    &lt;li&gt;Publish every number&lt;/li&gt;
+  &lt;/ol&gt;
+&lt;/article&gt;</div><div class="meta">&lt;!-- distilled: 8,215 tokens --&gt;
+&lt;!-- original: 55,870 tokens --&gt;
+&lt;!-- kessler.co/vision --&gt;</div></div>
+
+<!-- 5. alloy -->
+<article class="card card--alloy" data-i="4" data-orig="63904" data-dist="5512">
+  <div class="photo" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/156ff74d-ee37-4443-8f3a-11ae2095ed4c.webp')"></div>
+  <div class="veil"></div>
+  <div class="k-nav">
+    <div class="k-logo">
+      <svg viewBox="0 0 54 42" fill="none" aria-hidden="true"><path d="M3 39 19 6l13 26M20 39 34 12l17 27" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Kessler</span>
+    </div>
+    <nav class="k-menu"><span>Products</span><span>Impact</span><span>About</span></nav>
+  </div>
+  <div class="alloy-title">The carbon‑negative<b>alloy.</b></div>
+  <div class="specs">
+    <div class="spec"><span>Product</span><span>K-Alloy 7</span></div>
+    <div class="spec"><span>Tensile</span><span>1,940 MPa</span></div>
+    <div class="spec"><span>Datasheet</span><span>PDF ↗</span></div>
+  </div>
+</article>
+<div class="code" data-i="4"><div class="src">&lt;h1&gt;K-Alloy 7&lt;/h1&gt;
+&lt;p&gt;The carbon-negative alloy.&lt;/p&gt;
+&lt;h2&gt;Specification&lt;/h2&gt;
+&lt;ul&gt;
+  &lt;li&gt;Tensile strength: 1,940 MPa&lt;/li&gt;
+  &lt;li&gt;Density: 2.9 g/cm³&lt;/li&gt;
+  &lt;li&gt;Max service temp: 1,150 °C&lt;/li&gt;
+  &lt;li&gt;CO₂: −0.4 kg per kg made&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2&gt;Uses&lt;/h2&gt;
+&lt;ul&gt;
+  &lt;li&gt;Rail, bridges, turbine housings&lt;/li&gt;
+&lt;/ul&gt;
+&lt;a href="/k-alloy-7.pdf"&gt;Datasheet&lt;/a&gt;</div><div class="meta">&lt;!-- distilled: 5,512 tokens --&gt;
+&lt;!-- original: 63,904 tokens --&gt;
+&lt;!-- kessler.co/products/k-alloy-7 --&gt;</div></div>
+
+<!-- 6. journal -->
+<article class="card card--journal" data-i="5" data-orig="47316" data-dist="7602">
+  <div class="k-nav">
+    <div class="k-logo">
+      <svg viewBox="0 0 54 42" fill="none" aria-hidden="true"><path d="M3 39 19 6l13 26M20 39 34 12l17 27" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Kessler</span>
+    </div>
+    <nav class="k-menu"><span>Products</span><span class="on">Journal</span><span>About</span></nav>
+  </div>
+  <h2 class="j-title">Journal<em>field notes from the flats</em></h2>
+  <div class="posts">
+    <div class="post">
+      <div class="thumb" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/7b6ad638-89ec-4dec-be74-d36fbff3ea53.webp')"></div>
+      <div class="kick">FIELD NOTES</div>
+      <div class="ttl">Mining nothing but light on the salt flats</div>
+    </div>
+    <div class="post">
+      <div class="thumb" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/62b0d7c1-3eb7-44bd-9b19-57b975fb250f.webp')"></div>
+      <div class="kick">PLANTS</div>
+      <div class="ttl">Atacama, year one</div>
+    </div>
+    <div class="post">
+      <div class="thumb" style="background-image:url('https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/0e201fcd-ffc0-46a0-bd06-faa07bf0e84b.webp')"></div>
+      <div class="kick">PROCESS</div>
+      <div class="ttl">Why we melt sand at noon</div>
+    </div>
+  </div>
+</article>
+<div class="code" data-i="5"><div class="src">&lt;h1&gt;Kessler Journal&lt;/h1&gt;
+&lt;p&gt;Field notes from the flats.&lt;/p&gt;
+&lt;article&gt;
+  &lt;h2&gt;Mining nothing but light&lt;/h2&gt;
+  &lt;time datetime="2026-03-14"&gt;2026-03-14&lt;/time&gt;
+&lt;/article&gt;
+&lt;article&gt;
+  &lt;h2&gt;Atacama, year one&lt;/h2&gt;
+  &lt;time datetime="2026-02-02"&gt;2026-02-02&lt;/time&gt;
+&lt;/article&gt;
+&lt;article&gt;
+  &lt;h2&gt;Why we melt sand at noon&lt;/h2&gt;
+  &lt;time datetime="2026-01-09"&gt;2026-01-09&lt;/time&gt;
+&lt;/article&gt;</div><div class="meta">&lt;!-- distilled: 7,602 tokens --&gt;
+&lt;!-- original: 47,316 tokens --&gt;
+&lt;!-- kessler.co/journal --&gt;</div></div>
+</template>
+
+<script>
+(() => {
+  'use strict';
+
+  const cardsLayer = document.getElementById('cards');
+  const codesLayer = document.getElementById('codes');
+  const belt = document.getElementById('belt');
+  const canvas = document.getElementById('fx');
+  const ctx = canvas.getContext('2d');
+  const badgeNum = document.getElementById('badge-num');
+  const badgePct = document.getElementById('badge-pct');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- lift the templates into their layers ---------- */
+  const tpl = document.getElementById('tt');
+  const frag = tpl.content;
+  const cards = [];
+  const codes = [];
+  for (let i = 0; i < 6; i++) {
+    const card = frag.querySelector(`.card[data-i="${i}"]`);
+    const code = frag.querySelector(`.code[data-i="${i}"]`);
+    card.removeAttribute('data-i');
+    code.removeAttribute('data-i');
+    cardsLayer.appendChild(card);
+    codesLayer.appendChild(code);
+    const orig = +card.dataset.orig;
+    const dist = +card.dataset.dist;
+    cards.push({ i, el: card, orig, dist, saved: orig - dist, x: 0, cut: 0 });
+    codes.push({ el: code, src: code.querySelector('.src') });
+  }
+
+  /* ---------- geometry ---------- */
+  let W = innerWidth, H = innerHeight;
+  let cw = 0, ch = 0, gap = 0, span = 0, period = 0, Lx = 0;
+  let beltW = 0, beltH = 0, dpr = Math.min(2, devicePixelRatio || 1);
+
+  const lenPx = (v) => {
+    const m = /^(-?[\d.]+)(vw|vh|svh|px|%)?$/.exec(String(v).trim());
+    if (!m) return 0;
+    const n = parseFloat(m[1]);
+    switch (m[2] || 'px') {
+      case 'vw': return n * W / 100;
+      case 'vh': case 'svh': case '%': return n * H / 100;
+      default: return n;
+    }
+  };
+
+  function measure() {
+    W = innerWidth; H = innerHeight;
+    const r = cards[0].el.getBoundingClientRect();
+    cw = r.width || (W * 0.46);
+    ch = r.height || (H * 0.52);
+    gap = lenPx(getComputedStyle(document.documentElement).getPropertyValue('--gap'));
+    span = cw + gap;
+    period = span * 6;
+    Lx = W / 2;
+
+    const br = belt.getBoundingClientRect();
+    beltW = br.width; beltH = br.height;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.round(beltW * dpr);
+    canvas.height = Math.round(beltH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /* ---------- motion state ---------- */
+  const mod = (a, p) => ((a % p) + p) % p;
+  const autoSpeed = () => (reduce ? 0 : -0.075 * W);
+
+  let off = 0;
+  let vel = 0;
+  let hover = 0, hoverTarget = 0;
+  let dragging = false;
+  let last = { x: 0, t: 0 };
+  let pointerVel = 0;
+
+  /* ---------- hashing / palette ---------- */
+  const hash = (a, b, c) => {
+    let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0;
+    h = ((h ^ (h >>> 13)) * 1274126177) | 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const PAL = ['#FF4A12', '#FF5A1F', '#FF6B2C', '#FF8A3D', '#FFB06A', '#FFD9B5', '#FFF3E6'];
+  const sparks = [];
+  const nf = new Intl.NumberFormat('en-US');
+
+  /* ---------- draw ---------- */
+  function drawHaze(c) {
+    const w = Math.min(150, c.x + cw - Lx);
+    if (w <= 0) return;
+    const g = ctx.createLinearGradient(Lx, 0, Lx + 150, 0);
+    g.addColorStop(0, 'rgba(255,96,40,.42)');
+    g.addColorStop(1, 'rgba(255,96,40,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(Lx, 70, w, ch);
+  }
+
+  function drawParticles(c, t) {
+    const rows = Math.ceil(ch / 3);
+    const R = 0.3 * cw;
+    const gx0 = Math.ceil(c.cut / 3);
+    const gx1 = Math.ceil((c.cut + R) / 3);
+
+    for (let gx = gx0; gx <= gx1; gx++) {
+      const sx = c.x + gx * 3;
+      const d = gx * 3 - c.cut;
+      if (d < 0 || d > R) continue;
+      const p = Math.pow(1 - d / R, 1.7);
+
+      for (let row = -5; row <= rows + 5; row++) {
+        const inside = row >= 0 && row < rows;
+        let prob = inside ? p * 0.92 : p * 0.16;
+        if (!inside) {
+          const out = row < 0 ? -row : row - rows;
+          prob *= Math.max(0, 1 - out / 5);
+        }
+        if (prob <= 0) continue;
+        if (hash(gx, row, c.i) >= prob) continue;
+        if (!reduce && hash(gx, row, Math.floor(t * 9) + 97) < 0.22) continue;
+
+        const h2 = hash(row, gx, c.i + 31);
+        const jx = reduce ? 0 : (hash(gx + 7, row, c.i) - 0.5) * 1.6;
+        const jy = reduce ? 0 : (hash(gx, row + 7, c.i) - 0.5) * 1.6;
+        const ci = d < 10 ? 4 + Math.floor(h2 * 3) : Math.floor(h2 * h2 * 7);
+        const size = 1.1 + h2 * 1.7;
+
+        ctx.fillStyle = PAL[ci];
+        ctx.fillRect(sx + jx, 70 + row * 3 + jy, size, size);
+      }
+    }
+  }
+
+  function spawnSparks(dt) {
+    if (reduce) return;
+    for (let k = 0; k < 3; k++) {
+      if (Math.random() > 0.7) continue;
+      sparks.push({
+        x: Lx + Math.random() * 30,
+        y: 70 - 10 + Math.random() * (ch + 20),
+        vx: -30 + Math.random() * 70 + vel * 0.6,
+        vy: (Math.random() - 0.5) * 50,
+        life: 0.3 + Math.random() * 0.8,
+        max: 1.1,
+        size: 0.8 + Math.random() * 1.8,
+        color: PAL[Math.floor(Math.random() * PAL.length)]
+      });
+    }
+  }
+
+  function drawSparks(dt) {
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.life -= dt;
+      if (s.life <= 0) { sparks.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, s.life * 2.2);
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x, s.y, s.size, s.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---------- per-frame layout ---------- */
+  let shown = null;
+  let shownNum = 0;
+  let shownCard = -1;
+
+  function updateBadge(crossing, dt) {
+    if (!crossing) return;
+    if (crossing.i !== shownCard) {
+      shownCard = crossing.i;
+      shownNum = Math.round(crossing.saved * (crossing.cut / cw));
+      badgePct.textContent = Math.round((crossing.saved / crossing.orig) * 100) + '% less';
+    }
+    const target = Math.round(crossing.saved * (crossing.cut / cw));
+    shownNum += (target - shownNum) * Math.min(1, dt * 14);
+    badgeNum.textContent = '−' + nf.format(Math.round(shownNum));
+  }
+
+  function layout(t, dt) {
+    let crossing = null;
+
+    for (const c of cards) {
+      c.x = mod(off + c.i * span + span, period) - span;
+      const cut = Math.min(cw, Math.max(0, Lx - c.x));
+      c.cut = cut;
+
+      const tr = `translate3d(${c.x}px,0,0)`;
+      c.el.style.transform = tr;
+
+      if (cut > 0) {
+        c.el.style.clipPath = `inset(0 0 0 ${cut}px round 0 1.6vw 1.6vw 0)`;
+        const mask = `linear-gradient(90deg,transparent ${cut}px,#000 ${cut + 26}px)`;
+        c.el.style.maskImage = mask;
+        c.el.style.webkitMaskImage = mask;
+      } else {
+        c.el.style.clipPath = 'inset(0 0 0 0 round 0)';
+        c.el.style.maskImage = 'none';
+        c.el.style.webkitMaskImage = 'none';
+      }
+
+      const code = codes[c.i].el;
+      code.style.transform = tr;
+      code.style.visibility = cut > 0 ? 'visible' : 'hidden';
+      code.style.clipPath = `inset(0 ${cw - cut}px 0 0)`;
+
+      if (cut > 0 && cut < cw) {
+        if (!crossing || cut > crossing.cut) crossing = c;
+      }
+    }
+
+    updateBadge(crossing, dt);
+
+    ctx.clearRect(0, 0, beltW, beltH);
+    for (const c of cards) {
+      if (c.cut <= 0) continue;
+      if (c.x + cw <= Lx) continue;
+      drawHaze(c);
+      drawParticles(c, t);
+    }
+    spawnSparks(dt);
+    drawSparks(dt);
+  }
+
+  /* ---------- loop ---------- */
+  let prev = performance.now();
+  function step(now) {
+    const dt = Math.min(0.05, (now - prev) / 1000);
+    prev = now;
+
+    if (!dragging) {
+      hover += (hoverTarget - hover) * (1 - Math.exp(-4 * dt));
+      const target = autoSpeed() * (1 - 0.65 * hover);
+      vel += (target - vel) * (1 - Math.exp(-2.2 * dt));
+      off += vel * dt;
+    }
+
+    layout(now / 1000, dt);
+  }
+  const frame = (now) => { step(now); requestAnimationFrame(frame); };
+
+  // Point d'entrée de contrôle manuel des frames (tests / onglet en arrière-plan).
+  if (location.search.includes('debug')) window.__step = step;
+
+  /* ---------- input ---------- */
+  belt.addEventListener('pointerenter', () => { hoverTarget = 1; });
+  belt.addEventListener('pointerleave', () => { hoverTarget = 0; });
+
+  belt.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    belt.classList.add('dragging');
+    try { belt.setPointerCapture(e.pointerId); } catch { /* pointeur déjà relâché */ }
+    last = { x: e.clientX, t: performance.now() };
+    pointerVel = 0;
+  });
+
+  belt.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const now = performance.now();
+    const dx = e.clientX - last.x;
+    const dt = Math.max(8, now - last.t);
+    off += dx;
+    pointerVel = (dx / dt) * 1000 * 0.8 + pointerVel * 0.2;
+    last = { x: e.clientX, t: now };
+  });
+
+  const endDrag = (e) => {
+    if (!dragging) return;
+    dragging = false;
+    belt.classList.remove('dragging');
+    try {
+      if (e && e.pointerId != null && belt.hasPointerCapture(e.pointerId)) {
+        belt.releasePointerCapture(e.pointerId);
+      }
+    } catch { /* capture déjà perdue */ }
+    vel = pointerVel;
+  };
+  belt.addEventListener('pointerup', endDrag);
+  belt.addEventListener('pointercancel', endDrag);
+
+  belt.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      vel += -e.deltaX * 6;
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  /* ---------- boot ---------- */
+  measure();
+  off = W / 2 - 0.62 * cw;
+  vel = autoSpeed();
+
+  // Premier rendu synchrone : la page est correcte même avant la première frame rAF.
+  layout(performance.now() / 1000, 0);
+
+  addEventListener('resize', () => {
+    measure();
+    off = Math.min(off, period);
+  });
+
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+# Backend FastAPI. Le Service DOIT s'appeler « backend » : c'est le BACKEND_URL par défaut de l'image frontend.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: sunuprix
+  labels:
+    app: backend
+    app.kubernetes.io/part-of: sunuprix
+spec:
+  selector:
+    app: backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: sunuprix
+  labels:
+    app: backend
+    app.kubernetes.io/part-of: sunuprix
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: backend
+        app.kubernetes.io/part-of: sunuprix
+    spec:
+      containers:
+        - name: backend
+          # Tag explicite (jamais « latest » seul) : le commit court de sunuprix-backend-ci.
+          image: dijachou/sunuprix-backend:30528f6
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: sunuprix-secrets
+                  key: DATABASE_URL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sunuprix-secrets
+                  key: JWT_SECRET
+          # /health est exposé hors /api par le backend FastAPI.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

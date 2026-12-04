@@ -1,9 +1,8 @@
 // Contrôles côté client du formulaire de contribution (confort utilisateur ; le backend revérifie tout).
-export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-export const PHOTO_TAILLE_MAX = 5 * 1024 * 1024; // 5 Mo
+// Le backend n'accepte pas de photo : l'interface n'en propose donc pas.
 
 /** Retourne un objet { champ: message } ; vide si tout est valide. */
-export function validerContribution({ product_id, market_id, price, observed_at, source_note, photo } = {}, maintenant = new Date()) {
+export function validerContribution({ product_id, market_id, price, observed_at, source_note } = {}, maintenant = new Date()) {
   const erreurs = {};
   if (!product_id) erreurs.product_id = 'Choisissez un produit.';
   if (!market_id) erreurs.market_id = 'Choisissez un marché.';
@@ -24,9 +23,5 @@ export function validerContribution({ product_id, market_id, price, observed_at,
 
   if (!String(source_note ?? '').trim()) erreurs.source_note = 'Précisez la source ou ajoutez une note.';
 
-  if (photo && photo.size > 0) {
-    if (!PHOTO_TYPES.includes(photo.type)) erreurs.photo = 'Formats acceptés : JPEG, PNG ou WebP.';
-    else if (photo.size > PHOTO_TAILLE_MAX) erreurs.photo = 'La photo ne doit pas dépasser 5 Mo.';
-  }
   return erreurs;
 }

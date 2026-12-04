@@ -1,0 +1,43 @@
+# Remplit la base avec le catalogue de démonstration (script idempotent du backend).
+#   kubectl apply -f k8s/40-seed-job.yaml
+#   kubectl -n sunuprix logs job/seed-demo
+# À lancer une fois que le backend a créé les tables (create_all au démarrage).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed-demo
+  namespace: sunuprix
+  labels:
+    app.kubernetes.io/part-of: sunuprix
+spec:
+  backoffLimit: 3
+  ttlSecondsAfterFinished: 600
+  template:
+    metadata:
+      labels:
+        app: seed-demo
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: seed
+          image: dijachou/sunuprix-backend:30528f6
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "src.seed_demo"]
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: sunuprix-secrets
+                  key: DATABASE_URL
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: sunuprix-secrets
+                  key: JWT_SECRET
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

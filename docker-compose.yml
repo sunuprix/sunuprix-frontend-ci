@@ -1,0 +1,76 @@
+# Pile complète en local : PostgreSQL + backend FastAPI + frontend nginx reliés par le réseau du projet.
+#
+# Le backend et le frontend utilisent par défaut les images publiées sur Docker Hub :
+#   docker compose up            # télécharge les images et démarre les trois services
+#   docker compose up --build    # reconstruit le frontend depuis ce dépôt
+#
+# Variantes :
+#   BACKEND_IMAGE=<mon-image>:<tag>   docker compose up
+#   FRONTEND_IMAGE=<mon-image>:<tag>  docker compose up
+#   (backend construit localement : BACKEND_IMAGE=sunuprix-backend:latest après
+#    `docker build -t sunuprix-backend:latest <chemin-vers-sunuprix-backend-ci>`)
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sunuprix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sunuprix}
+      POSTGRES_DB: sunuprix
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Le backend ne doit pas démarrer avant que Postgres accepte les connexions.
+      test: ["CMD-SHELL", "pg_isready -U sunuprix -d sunuprix"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  backend:
+    image: ${BACKEND_IMAGE:-dijachou/sunuprix-backend:30528f6}
+    environment:
+      # psycopg (v3) : le schéma doit être postgresql+psycopg:// et non postgresql://.
+      DATABASE_URL: postgresql+psycopg://sunuprix:${POSTGRES_PASSWORD:-sunuprix}@db:5432/sunuprix
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-a-remplacer-en-production}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # Le backend expose /health (hors /api) : on attend qu'il réponde avant de démarrer nginx.
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build: .
+    image: ${FRONTEND_IMAGE:-sunuprix-frontend:local}
+    environment:
+      # Sans slash final : nginx relaie /api/... tel quel vers cette base.
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - -O
+        - "-"
+        - http://127.0.0.1/healthz
+      interval: 30s
+      timeout: 3s
+      retries: 3
+
+volumes:
+  db-data:

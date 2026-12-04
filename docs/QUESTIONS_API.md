@@ -1,41 +1,45 @@
-# Questions ouvertes sur le contrat d'API
+# Points à confirmer avec le backend
 
-Le cahier §13 est une « proposition initiale ». Le client simulé (`src/api/mock.js`) applique les formes ci-dessous en attendant le contrat OpenAPI figé. Merci de répondre ou de corriger directement ici.
+Le contrat complet consommé par le frontend est dans [`API.md`](API.md), aligné sur
+**`sunuprix/sunuprix-backend-ci`**. Le frontend a été vérifié en lançant réellement ce backend
+(FastAPI + SQLite) et en le branchant au front (proxy Vite) : catalogue, comparaison, recherche,
+connexion, contribution et modération fonctionnent.
 
-## 1. `GET /api/products` : agrégats du catalogue (F1)
-F1 affiche le nombre de marchés, le nombre de relevés approuvés et le plus bas prix récent avec sa date et son lieu.
-**Forme supposée** : `{ id, name, category_id, category_name, unit, active, markets_count, approved_count, lowest_observation: { price, observed_at, market_name } | null }`.
-Le filtre par catégorie est supposé être `?category_id=`.
-Si le backend ne renvoie pas ces agrégats, le front devra appeler `GET /api/prices` et les calculer lui-même.
+## Écarts constatés côté backend (rien à faire côté frontend)
 
-## 2. `POST /api/auth/login`
-**Supposé** : corps JSON `{ username, password }` ; réponse `{ access_token, token_type: "bearer", user: { id, username, role } }`, avec `role` ∈ `CONTRIBUTOR` | `ADMIN`.
-Si FastAPI utilise `OAuth2PasswordRequestForm`, le corps doit être en `application/x-www-form-urlencoded` et le rôle n'est pas renvoyé. Dans ce cas, quelle route permet d'obtenir le rôle ? (Il n'y a pas de `GET /api/me` dans le contrat.)
+1. **Pas de photos** : aucune colonne `photo_url`, aucun upload. Le champ « photo de preuve » a été
+   retiré du formulaire de contribution (il aurait été silencieusement perdu) et les vues n'affichent
+   plus de lien photo. Si la photo revient au cahier, il faut : la colonne, le stockage et le champ
+   `photo_url` dans `_record_out`.
+2. **La connexion ne renvoie pas d'objet `user`** : seulement `access_token`. Le frontend lit `role`
+   dans le JWT et affiche l'identifiant saisi. Une route `GET /api/me` (`UserOut`) simplifierait
+   l'affichage et permettrait d'afficher le vrai `username` même si l'on se connecte par email.
+3. **Motif de refus invisible pour le contributeur** : `price_reviews.reason` est enregistré mais
+   `/api/me/prices` ne l'expose pas. « Mes contributions » affiche donc le statut `REJECTED` sans le
+   motif. Ajouter `reason` (dernier avis) à `_record_out` pour les relevés de l'utilisateur.
+4. **Aucune alerte dans la file admin** : `_record_out` ne renvoie pas de champ `alerts` ;
+   `anomaly_flag` n'existe qu'au moment de la soumission. La modération affiche donc « aucune alerte
+   automatique ». Utile : calculer et renvoyer `alerts: string[]` sur `/api/admin/prices/pending`.
+5. **`/api/prices/search`** renvoie `{ query, results: [{ product, observations, lowest_observation }] }`,
+   pas des produits. Le frontend utilise `/api/products?q=&category_id=` (qui accepte aussi `q`),
+   plus simple et cohérent avec le catalogue. La route reste disponible si quelqu'un s'en sert.
+6. **`/api/products` n'a pas d'agrégats** (`category_name`, `markets_count`, `approved_count`,
+   `lowest_observation`) : le frontend les calcule avec `/categories` et `/prices`. Les fournir côté
+   backend supprimerait deux appels par page catalogue/recherche.
 
-## 3. Format commun d'un relevé
-**Supposé** pour `/prices`, `/prices/compare`, `/me/prices` et `/admin/prices/pending` :
-`{ id, product_id, product_name, unit, market_id, market_name, market_area, price, observed_at, source_note, photo_url, status, reason, contributor_username, created_at, reliability_labels: [] }`.
-La file admin ajoute `alerts: string[]`.
-- Quelles sont les valeurs possibles de `reliability_labels` ? (Le mock utilise `CORROBORE` et `PHOTO`.)
-- Comment la photo est-elle servie : URL publique, URL signée, ou route protégée par le jeton ?
+## À confirmer
 
-## 4. `GET /api/prices/compare/{product_id}`
-**Supposé** : `{ product, observations: [relevé…] triées par prix croissant, lowest_observation: relevé | null }`, et 404 si le produit est inconnu.
-
-## 5. `GET /api/prices/search?q=`
-Que renvoie cette route : des **produits** (forme du point 1) ou des **relevés** ? Le mock renvoie des produits.
-Le filtre est supposé être `&category_id=`. Une requête vide est supposée renvoyer 422.
-
-## 6. `POST /api/prices`
-**Supposé** : toujours en `multipart/form-data` (`product_id, market_id, price, observed_at` en ISO 8601, `source_note, photo?`). Réponse 201 `{ id, status: "PENDING", message }`. Un doublon renvoie 409.
-
-## 7. Modération
-**Supposé** : `POST /api/admin/prices/{id}/reject` avec un corps JSON `{ reason }` ; `approve` sans corps. Un relevé déjà modéré renvoie 409.
-
-## 8. Localisation (« marchés proches de moi »)
-La table `markets` (cahier §12) ne contient que `area`, sans latitude ni longitude, et le cahier exclut le GPS du MVP (§3, §23).
-**Décision front (à confirmer)** : `GET /api/markets` peut exposer `latitude` et `longitude` (nullable) par marché. L'interface les lit si elles existent :
-- coordonnées présentes → bouton « Autour de moi » (`navigator.geolocation`), distance à vol d'oiseau (haversine) et tri par distance, en plus du filtre par zone ;
-- coordonnées absentes → filtre par zone (`area`) seulement, option « distance » désactivée avec une explication. Aucune coordonnée n'est inventée côté front.
-
-Merci de confirmer l'ajout de `latitude` / `longitude` (`REAL` nullables) à `markets` et à `GET /api/markets`. Le client simulé les fournit déjà.
+1. **`contributor_username`** : présent sur `/api/admin/prices/pending`, absent d'ailleurs. Utile aussi
+   sur `/api/prices` (affichage « proposé par ») et sur `/api/me/prices`.
+2. **Pagination** : `/api/prices` accepte `limit`/`offset` (100 par défaut, 500 max). Le frontend ne
+   pagine pas encore : au-delà de 500 relevés approuvés, les compteurs du catalogue seraient partiels.
+3. **`reliability`** : le frontend n'affiche pas `FRESH` / `RECENT` / `STALE` tel quel ; il calcule la
+   fraîcheur depuis `observed_at` avec vos mêmes seuils (`STALE_AFTER_DAYS`). Confirmez les libellés
+   français attendus si vous voulez les afficher.
+4. **Coordonnées des marchés** : `latitude`/`longitude` sont nullable. Renseignées, le tri par distance
+   et « Autour de moi » s'activent ; sinon le frontend se rabat sur le filtre par `area`.
+5. **Inscription** : `POST /api/auth/register` existe et le frontend l'utilise (`#/inscription` depuis le
+   1er décembre 2026). Deux points à confirmer : le rôle est imposé à `CONTRIBUTOR` (aucun moyen de
+   créer un administrateur, c'est cohérent mais à valider), et la réponse ne contient pas de jeton —
+   le frontend se reconnecte donc juste après (une réponse `{ access_token }` éviterait ce second appel).
+   Pas d'email de confirmation ni de réinitialisation de mot de passe côté backend.

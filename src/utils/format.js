@@ -9,8 +9,16 @@ export const formatDate = (iso) => dateCourte.format(new Date(iso));
 export const formatDateHeure = (iso) => dateHeure.format(new Date(iso));
 
 const ENTITES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-/** URL utilisable dans un href : http(s), chemin relatif ou image en data URI. Sinon chaîne vide. */
-export const urlSure = (valeur) =>
-  /^(https?:\/\/|\/|data:image\/)/i.test(String(valeur ?? '')) ? String(valeur) : '';
+/**
+ * URL utilisable dans un href : http(s), chemin interne (jamais `//hote` ni `/\hote`, qui sortent du site),
+ * ou image en data URI. Toute autre valeur devient une chaîne vide.
+ */
+export const urlSure = (valeur) => {
+  const url = String(valeur ?? '').trim();
+  if (/^https?:\/\//i.test(url)) return url;
+  if (/^\/(?![/\\])/.test(url)) return url;
+  if (/^data:image\//i.test(url)) return url;
+  return '';
+};
 /** À appliquer à toute donnée venant de l'API avant insertion via innerHTML (notes de contributeurs, etc.). */
 export const escapeHtml = (valeur) => String(valeur ?? '').replace(/[&<>"']/g, (c) => ENTITES[c]);

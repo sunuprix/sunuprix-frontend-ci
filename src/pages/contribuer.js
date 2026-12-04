@@ -1,6 +1,6 @@
 import { api } from '../api/interface.js';
 import { escapeHtml } from '../utils/format.js';
-import { PHOTO_TAILLE_MAX, PHOTO_TYPES, validerContribution } from '../utils/validation.js';
+import { validerContribution } from '../utils/validation.js';
 
 /** Date locale au format attendu par <input type="datetime-local">. */
 function dateLocale(date = new Date()) {
@@ -61,12 +61,6 @@ export async function render(el) {
           <textarea id="source_note" name="source_note" rows="3" required placeholder="Affichage sur l'étal, ticket de caisse, observation directe…"></textarea>
           ${champErreur('source_note')}
         </div>
-        <div class="champ">
-          <label for="photo">Photo de preuve (facultatif)</label>
-          <input id="photo" name="photo" type="file" accept="${PHOTO_TYPES.join(',')}" />
-          <p class="champ__aide">JPEG, PNG ou WebP, ${PHOTO_TAILLE_MAX / 1024 / 1024} Mo maximum.</p>
-          ${champErreur('photo')}
-        </div>
         <button type="submit" class="bouton">Envoyer le relevé</button>
       </form>
       <div data-zone="message" aria-live="polite"></div>
@@ -120,7 +114,6 @@ export async function render(el) {
       price: form.elements.price.value,
       observed_at: form.elements.observed_at.value,
       source_note: form.elements.source_note.value,
-      photo: form.elements.photo.files[0],
     };
 
     const erreurs = validerContribution(valeurs);
@@ -129,18 +122,17 @@ export async function render(el) {
       return;
     }
 
-    const fd = new FormData();
-    fd.set('product_id', valeurs.product_id);
-    fd.set('market_id', valeurs.market_id);
-    fd.set('price', String(Number(valeurs.price)));
-    fd.set('observed_at', new Date(valeurs.observed_at).toISOString());
-    fd.set('source_note', valeurs.source_note.trim());
-    if (valeurs.photo?.size) fd.set('photo', valeurs.photo);
-
     bouton.disabled = true;
     bouton.textContent = 'Envoi…';
     try {
-      await api.submitPrice(fd);
+      // Le backend attend du JSON : { product_id, market_id, price, observed_at, source_note }.
+      await api.submitPrice({
+        product_id: Number(valeurs.product_id),
+        market_id: Number(valeurs.market_id),
+        price: Number(valeurs.price),
+        observed_at: new Date(valeurs.observed_at).toISOString(),
+        source_note: valeurs.source_note.trim(),
+      });
       form.reset();
       form.elements.observed_at.value = dateLocale();
       message.innerHTML = `<p class="etat etat--succes" role="status">Relevé enregistré, en attente de validation. <a class="lien" href="#/mes-contributions">Suivre mes contributions</a></p>`;
