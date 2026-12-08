@@ -123,3 +123,11 @@ docs/                         API.md, HYPOTHESES.md, QUESTIONS_API.md, CAPTURES.
 - **CI / Docker frontend** : Patrice Dione, Khadidiatou Cissokho, Socrate.
 
 Une branche par tâche (`feat/<page>`), commits `feat:` / `fix:` / `test:` / `docs:` / `ci:` / `chore:`, PR obligatoire vers `main`.
+
+## Liens du projet
+- Backend : https://github.com/sunuprix/sunuprix-backend-ci
+- Frontend : https://github.com/sunuprix/sunuprix-frontend-ci
+- Déploiement : https://github.com/sunuprix/sunuprix-deployment-cd
+- Image backend : https://hub.docker.com/r/dijachou/sunuprix-backend
+- Image frontend : https://hub.docker.com/r/dijachou/sunuprix-frontend
+- Tableau Trello : https://trello.com/b/EIsQVfoG/sunuprix-projet-devops-l3-big-data
